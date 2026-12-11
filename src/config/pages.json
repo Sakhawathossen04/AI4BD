@@ -1,0 +1,42 @@
+[
+  {
+    "file": "about.html",
+    "title": "About AI4BD | AI4BD",
+    "description": "Our mission, principles and values."
+  },
+  {
+    "file": "contact.html",
+    "title": "Contact | AI4BD",
+    "description": "Contact the AI4BD team."
+  },
+  {
+    "file": "donate.html",
+    "title": "Donate and sponsor | AI4BD",
+    "description": "Support AI4BD fellowships and student learning."
+  },
+  {
+    "file": "index.html",
+    "title": "Building Bangladesh’s AI future | AI4BD",
+    "description": "AI4BD fellowships, AI education and career acceleration in Bangladesh."
+  },
+  {
+    "file": "partner.html",
+    "title": "Partner with AI4BD | AI4BD",
+    "description": "Mentorship, investor and university partnership opportunities."
+  },
+  {
+    "file": "privacy.html",
+    "title": "Data handling notice | AI4BD",
+    "description": "Interim data handling information."
+  },
+  {
+    "file": "programs.html",
+    "title": "Fellowship programs | AI4BD",
+    "description": "Explore the three AI4BD fellowship tracks and application requirements."
+  },
+  {
+    "file": "terms.html",
+    "title": "Website use notice | AI4BD",
+    "description": "Interim terms and implementation notice."
+  }
+]
