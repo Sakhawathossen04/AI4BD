@@ -2,6 +2,8 @@
 
 Responsive institutional website for AI4BD, based on the original public AI4BD content and an independently implemented MATS-inspired editorial design. Built as a multi-page static site with HTML, CSS, modular vanilla JavaScript and a dependency-free Node.js build. This avoids an unnecessary SPA framework and keeps the deployment small and portable.
 
+url : https://ai4bd.vercel.app/ 
+
 **Status:** Ready for a manager/design preview. Production services and organization claims still require approval and verification. The original live site has not been changed.
 
 ## Quick start
