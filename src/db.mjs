@@ -1,0 +1,258 @@
+import { existsSync, mkdirSync } from 'node:fs'
+import { randomBytes, createHash, randomInt } from 'node:crypto'
+import { resolve, dirname } from 'node:path'
+const e = process.env
+if (
+  !e.VERCEL &&
+  !e.AI4BD_HOSTED &&
+  e.NODE_ENV !== 'production' &&
+  e.NODE_ENV !== 'test' &&
+  existsSync('.env.local')
+)
+  process.loadEnvFile('.env.local')
+export const live = Boolean(
+  e.VERCEL || e.AI4BD_HOSTED || e.NODE_ENV === 'production',
+)
+const localDb =
+  !e.DATABASE_URL ||
+  ['localhost', '127.0.0.1', '[::1]'].includes(new URL(e.DATABASE_URL).hostname)
+export const practice = !live && localDb
+export const cfg = {
+  url: e.DATABASE_URL,
+  site: (e.AI4BD_SITE_URL || '').replace(/\/$/, ''),
+  email: e.AI4BD_CONTACT_EMAIL || 'info@ai4bd.org',
+  admin: (e.ADMIN_EMAIL || (practice ? 'admin@example.test' : ''))
+    .trim()
+    .toLowerCase(),
+  index: e.AI4BD_ENABLE_INDEXING === 'true' && e.VERCEL_ENV !== 'preview',
+  demo: practice && e.DEMO_DATA !== 'false',
+  file: resolve(e.DB_FILE || '.data/ai4bd.db'),
+  donate: e.AI4BD_DONATION_URL || '',
+  cron: e.CRON_SECRET,
+}
+export const enabled = !live || Boolean(cfg.url)
+export const canMail = Boolean(e.RESEND_API_KEY && e.MAIL_FROM)
+export const canSign = enabled && (practice || canMail)
+export const token = (n = 24) => randomBytes(n).toString('hex')
+export const hash = (v) => createHash('sha256').update(v).digest('hex')
+export const ref = (prefix) => prefix + '-' + token(6).toUpperCase()
+export const otp = () => String(randomInt(10000000, 100000000))
+export class HTTPError extends Error {
+  constructor(message, status = 400) {
+    super(message)
+    this.status = status
+  }
+}
+export function check(condition, message, status = 400) {
+  if (!condition) throw new HTTPError(message, status)
+}
+const schema = [
+  'CREATE TABLE IF NOT EXISTS ai4bd_records (kind TEXT NOT NULL,id TEXT NOT NULL,owner TEXT NOT NULL,body TEXT NOT NULL,changed BIGINT NOT NULL,PRIMARY KEY(kind,id))',
+  'CREATE INDEX IF NOT EXISTS ai4bd_owner ON ai4bd_records (kind,owner,changed)',
+  'CREATE INDEX IF NOT EXISTS ai4bd_changed ON ai4bd_records (kind,changed)',
+]
+function repository(run) {
+  const unpack = (r) =>
+    r
+      ? {
+          ...JSON.parse(r.body),
+          id: r.id,
+          owner: r.owner,
+          changed: Number(r.changed),
+        }
+      : null
+  return {
+    async get(kind, id) {
+      return unpack(
+        (
+          await run('SELECT * FROM ai4bd_records WHERE kind=? AND id=?', [
+            kind,
+            id,
+          ])
+        )[0],
+      )
+    },
+    async list(kind, owner, limit = 100000) {
+      return (
+        await run(
+          'SELECT * FROM ai4bd_records WHERE kind=?' +
+            (owner === undefined ? '' : ' AND owner=?') +
+            ' ORDER BY changed DESC,id LIMIT ' +
+            Number(limit),
+          owner === undefined ? [kind] : [kind, owner],
+        )
+      ).map(unpack)
+    },
+    async set(kind, id, data, owner = data.owner || '') {
+      const { id: ignore, owner: skip, changed: time, ...fields } = data
+      await run(
+        'INSERT INTO ai4bd_records (kind,id,owner,body,changed) VALUES (?,?,?,?,?) ON CONFLICT(kind,id) DO UPDATE SET owner=excluded.owner,body=excluded.body,changed=excluded.changed',
+        [kind, id, owner, JSON.stringify(fields), Date.now()],
+      )
+    },
+    async del(kind, id) {
+      await run('DELETE FROM ai4bd_records WHERE kind=? AND id=?', [kind, id])
+    },
+    async count(event) {
+      const day = new Date().toISOString().slice(0, 10),
+        r = (await this.get('counts', day)) || {}
+      r[event] = (r[event] || 0) + 1
+      await this.set('counts', day, r)
+    },
+    async cleanup() {
+      for (const [kind, period] of [
+        ['otp', 600000],
+        ['quota', 86400000],
+        ['session', 604800000],
+      ])
+        await run('DELETE FROM ai4bd_records WHERE kind=? AND changed<?', [
+          kind,
+          Date.now() - period,
+        ])
+    },
+    async log(who, event, id) {
+      return this.set('audit', token(12), { event, target: id }, who)
+    },
+  }
+}
+let ready, connection
+async function init() {
+  if (!enabled)
+    return {
+      read: repository(async () => []),
+      transaction: () => {
+        throw new HTTPError(
+          'Storage is not configured. Please contact AI4BD.',
+          503,
+        )
+      },
+    }
+  if (cfg.url) {
+    const pg = (await import('postgres')).default
+    const sql = pg(cfg.url, {
+      max: 3,
+      prepare: false,
+      idle_timeout: 15,
+      connect_timeout: 10,
+      onnotice: () => {},
+      ...(localDb ? {} : { ssl: { rejectUnauthorized: true } }),
+    })
+    connection = sql
+    const run =
+      (q) =>
+      (text, args = []) => {
+        let i = 0
+        return q.unsafe(
+          text.replace(/\?/g, () => '$' + ++i),
+          args,
+        )
+      }
+    await sql.begin(async (q) => {
+      await q.unsafe('SELECT pg_advisory_xact_lock(4563490)')
+      for (const stmt of schema) await q.unsafe(stmt)
+    })
+    return {
+      read: repository(run(sql)),
+      transaction: (fn) =>
+        sql.begin(async (q) => {
+          // Serialize placement and booking decisions across serverless instances.
+          await q.unsafe('SELECT pg_advisory_xact_lock(4563490)')
+          return fn(repository(run(q)))
+        }),
+    }
+  }
+  const { DatabaseSync } = await import('node:sqlite')
+  mkdirSync(dirname(cfg.file), { recursive: true, mode: 0o700 })
+  const db = new DatabaseSync(cfg.file)
+  connection = db
+  db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;')
+  schema.forEach((s) => db.exec(s))
+  const repo = repository(async (sql, args = []) =>
+    db.prepare(sql).all(...args),
+  )
+  let tail = Promise.resolve()
+  const transaction = (fn) => {
+    const p = tail.then(async () => {
+      db.exec('BEGIN IMMEDIATE')
+      try {
+        const x = await fn(repo)
+        db.exec('COMMIT')
+        return x
+      } catch (e) {
+        db.exec('ROLLBACK')
+        throw e
+      }
+    })
+    tail = p.catch(() => {})
+    return p
+  }
+  return {
+    read: new Proxy(repo, {
+      get:
+        (t, k) =>
+        (...a) =>
+          tail.then(() => t[k](...a)),
+    }),
+    transaction,
+  }
+}
+export async function database() {
+  return (ready ??= init().catch((e) => {
+    ready = null
+    throw e
+  }))
+}
+export async function close() {
+  if (cfg.url) await connection?.end({ timeout: 1 })
+  else connection?.close()
+  ready = null
+}
+export const write = async (fn) => (await database()).transaction(fn)
+export async function deliver(to, subject, text, key) {
+  if (!canMail) {
+    check(practice, 'Email delivery unavailable.', 503)
+    return 'local'
+  }
+  let ok = false
+  try {
+    ok = (
+      await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        signal: AbortSignal.timeout(8500),
+        headers: {
+          Authorization: 'Bearer ' + e.RESEND_API_KEY,
+          'Content-Type': 'application/json',
+          'Idempotency-Key': key,
+        },
+        body: JSON.stringify({ from: e.MAIL_FROM, to: [to], subject, text }),
+      })
+    ).ok
+  } catch {}
+  check(ok, 'Email could not be sent. Try again later.', 503)
+  return 'sent'
+}
+export async function notify(db, email, subject, body) {
+  const id = token(16)
+  await db.set(
+    'mail',
+    id,
+    { subject, body, state: 'pending', attempts: 0 },
+    email,
+  )
+  return id
+}
+export async function flush(id) {
+  const m = await (await database()).read.get('mail', id)
+  if (!m || m.state !== 'pending') return
+  let state
+  try {
+    state = await deliver(m.owner, m.subject, m.body, id)
+  } catch {
+    state = 'pending'
+  }
+  await write(async (db) => {
+    const r = await db.get('mail', id)
+    if (r?.state === 'pending')
+      await db.set('mail', id, { ...r, state, attempts: r.attempts + 1 })
+  })
+}

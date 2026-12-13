@@ -1,17 +1,31 @@
-name: Validate website
-on:
-  push:
-  pull_request:
+name: AI4BD checks
+on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  build-and-test:
+  web:
     runs-on: ubuntu-latest
+    services:
+      database:
+        image: postgres:17
+        ports:
+          - 5432:5432
+        env:
+          POSTGRES_USER: test
+          POSTGRES_DB: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        options: --health-cmd "pg_isready -U test" --health-interval 5s --health-retries 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: 24
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - run: npm run build
       - run: npm test
+      - name: PostgreSQL integration suite on disposable service
+        run: npm test
+        env:
+          AI4BD_TEST_PG: '1'
+          DATABASE_URL: postgresql://test@127.0.0.1:5432/postgres

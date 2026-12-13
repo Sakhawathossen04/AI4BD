@@ -1,109 +1,67 @@
-# AI4BD Accelerate | Website
+# AI4BD · Accelerate and Axiom Research Lab
 
-Responsive institutional website for AI4BD, based on the original public AI4BD content and an independently implemented MATS-inspired editorial design. Built as a multi-page static site with HTML, CSS, modular vanilla JavaScript and a dependency-free Node.js build. This avoids an unnecessary SPA framework and keeps the deployment small and portable.
+[বাংলা রান গাইড](START_HERE_BN.md) · [Migration](docs/MIGRATION.md) · [Test guide](docs/QA.md) · [Assets](docs/ASSETS.md)
 
-url : https://ai4bd.vercel.app/ 
+Server-rendered, multi-page website for AI education, careers and supervised research. The public catalogue, application service, staff workspace and project reviews share one Node.js application. A local SQLite database supports rehearsal. The Vercel entry point uses PostgreSQL and a verified email sender.
 
-**Status:** Ready for a manager/design preview. Production services and organization claims still require approval and verification. The original live site has not been changed.
+## Local development
 
-## Quick start
-
-Requirements: Node.js **22.x**, npm and Git (Git is only needed for publishing). On Windows install Node from https://nodejs.org/ if needed. Open the extracted `AI4BD_Professional` folder in VS Code, then:
+Install Node.js 24.x and run these commands from the project root.
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. Stop with Ctrl+C. The dev command builds first; after editing source files, stop and restart it (or run `npm run build` in another terminal and refresh). No environment variables or third-party runtime dependencies are required for the default preview.
+Open [the homepage](http://localhost:3000), [Axiom](http://localhost:3000/research), [applications](http://localhost:3000/apply) or [staff](http://localhost:3000/admin). Use separate browser profiles for `fellow@example.test` and `admin@example.test`. The eight-digit code appears on screen only during local practice without a configured sender. Use fictional data. Never expose the local development process or a practice database to the public.
 
-```bash
-npm test          # rebuild, static/link/JS validation, local HTTP tests
-npm run build     # create fresh dist/
-npm run preview   # serve existing dist/
-```
-
-Optional browser QA:
-
-```bash
-python -m pip install -r requirements-dev.txt
-python -m playwright install chromium
-npm run build
-python tests/browser_smoke.py
-```
-
-The optional browser tests use local inlined copies of the generated assets to avoid network requests; do not submit real form data or make payments. Outputs are in `artifacts/` (not committed).
+| Script | Result |
+|---|---|
+| `npm run dev` | Watches server modules. Refresh the browser after changing assets. |
+| `npm start` or `npm run preview` | Starts the loopback server on port 3000 or the configured `PORT`. |
+| `npm run db:init` | Creates the table and indexes if needed and checks access. The app also initialises on first request. |
+| `npm run build` | Checks syntax and assets, then refreshes the generated `dist` directory. |
+| `npm test` | Uses isolated fixtures to exercise HTTP and persistence. The default run ignores your configured database. |
 
 ## Architecture
 
-```text
-AI4BD_Professional/
-  src/
-    pages/          HTML content per route (8 pages + 404)
-    templates/      shared document layout and metadata placeholders
-    partials/       reusable header and footer
-    styles/         main.css: responsive layout and design tokens
-    scripts/        navigation, simulator, partnership, donation, forms, entry
-    images/         original SVG illustrations and provisional brand assets
-    config/         route metadata and public default settings
-  scripts/          build and local preview server (Node standard library)
-  tests/            dependency-free CI tests and optional browser smoke tests
-  docs/             original-site audit, integration/deployment guide, QA report
-  .github/workflows/ci.yml
-  .env.example      optional public configuration, never credentials
-  .editorconfig
-  .gitignore
-  .nvmrc
-  package.json
-  package-lock.json
-  requirements-dev.txt
-  vercel.json
-  README.md
-```
+| Location | Responsibility |
+|---|---|
+| `api/site.js`, `src/server.mjs` | Hosting entry, request routing, session lookup, API boundaries, robots, sitemap, URL migration and error pages. |
+| `src/catalog.mjs`, `src/public.mjs` | Content seeds, admissions states, public routes, search, filters and bilingual content. |
+| `src/ui.mjs`, `public/assets` | HTML components, local fonts, photographs, chart assets, procedural hero visual and browser behaviour. |
+| `src/portal.mjs` | Sign-in, applications, decisions, account controls and private milestone review. |
+| `src/staff.mjs` | Permissions-aware editorial screens, programme operations, enquiries, bookings, reporting and mail retries. |
+| `src/actions.mjs` | Validation, authorisation, state transitions, reservations and transactional notification queue. |
+| `src/db.mjs` | Parameterised access to SQLite or PostgreSQL, initialisation, quotas, audit records and Resend delivery. |
+| `tests` | Node integration tests and an optional isolated Playwright walkthrough. |
 
-`dist/` is generated, ignored by Git, and is the only directory served by Vercel. Do not edit generated files. All `.html` route filenames and page anchors from the previous redesign are retained.
+The pages are individual requests with their own URLs. JavaScript enhances navigation, renders the animated illustration, submits forms, controls the simulator and saves drafts. The single JSON endpoint `POST /actions` requires a same-origin form with `X-AI4BD: 1`. Browser sessions use opaque HTTP-only cookies for seven days. Sign-in codes are single-use for ten minutes and limited to five failed attempts. Review notes and applicant-facing messages are separate.
 
-### Editing
+## Deploying on Vercel
 
-- Page content: `src/pages/`. Each file is the main content fragment, not a complete document.
-- Navigation/footer: `src/partials/`. Shared head/body: `src/templates/layout.html`.
-- SEO metadata: `src/config/pages.json`. Theme/layout: `src/styles/main.css`.
-- Interactions: `src/scripts/`. The build composes the feature scripts into one deferred browser bundle; no package bundler needed.
-- Site defaults: `src/config/defaults.json`. Deployment overrides: public environment variables.
+1. Put the contents of the project folder in your branch. Keep the function, public assets and package manifest at the same project root. Select Node.js 24.x. Keep the install, build and output settings in `vercel.json`. Deploy the complete source tree. The generated directory contains only static assets.
+2. Configure a private PostgreSQL URL for each environment. Use an isolated database for preview. The database user needs access to create `ai4bd_records` and its indexes. Use a provider with trusted TLS for remote connections. The implementation uses a small connection pool, disabled prepared statements and a short transaction-scoped advisory lock to prevent duplicate placements and reservations.
+3. Set `ADMIN_EMAIL`, `RESEND_API_KEY` and `MAIL_FROM` using a verified sender. Set `AI4BD_SITE_URL` and `AI4BD_CONTACT_EMAIL`. See `.env.example` for the full list. Never commit real keys. Disable client-side secrets and avoid sharing production credentials with previews.
+4. Before opening applications, test the production email path using an address you control. Verify the staff login, issue a test call on preview, then test a submission, decision, withdrawal and event. Create real calls on production through Intakes. The hosted function suppresses practice records and never returns development codes. Without storage the website offers a public preview. Without mail, hosted sign-in stays unavailable.
+5. Check organisation details, contact address, fee and compute commitments, image permissions, claims, deletion process, retention and privacy text before publication. Enable `AI4BD_ENABLE_INDEXING=true` only when ready. Preview deployments stay excluded.
+6. Keep database backups and test restoration. The contact address receives data access or correction requests. Record removal, retention and account changes require an operator process. A redeploy does not erase data.
 
-## GitHub: first push
+The optional `AI4BD_DONATION_URL` links to a hosted payment service. Sponsorship enquiries never create a payment record. Notifications are queued with a reference and attempted after commit. Staff can retry pending mail from Access & mail. An optional external scheduler can request `GET /api/cron` using a bearer token equal to `CRON_SECRET`. It retries at most three pending messages per call, up to five automatic attempts per message. No scheduler runs by default.
 
-Target: https://github.com/Sakhawathossen04/AI4BD (the repository was checked and empty at packaging time). Run from this folder, where `package.json` is located:
+## Access and content
 
-```bash
-git init
-git add .
-git status
-git commit -m "feat: initialize AI4BD website and Vercel deployment"
-git branch -M main
-git remote add origin https://github.com/Sakhawathossen04/AI4BD.git
-git push -u origin main
-```
+| Role | Access |
+|---|---|
+| Student | Own drafts, submissions, decisions, bookings, correspondence, email preferences and permitted workspaces. |
+| Reviewer | Assigned applications and the reviewer’s own private notes. |
+| Mentor | Assigned enrolled fellows, feedback, revision and approval of submitted work. |
+| Editor | Programme descriptions, questions, announcements, drafts, published content and revision restoration. |
+| Partner | Internal partnerships team. Only hiring, sponsorship and partnership requests and opted-in professional profiles. |
+| Director | Programme management, applications, publications, assignments, enquiries, bookings and reporting. |
+| Admin | All staff functions plus team roles, outbox and audit history. The principal is configured through the environment. |
 
-If Git requests an identity, configure your own name and email using `git config user.name` / `git config user.email`. Authenticate using the GitHub browser/credential manager. Do not paste access tokens into files or the remote URL. If the remote already contains commits, clone it first, copy the source files (including dotfiles) into the clone, inspect the changes, then commit and push normally. Do not force-push. CI automatically runs `npm test` on pushes and pull requests after the first push.
+Programme and research content support Bangla fields. Some operational screens and editorial copy use English. Directory photos are illustrative. Add new approved photos under `public/assets/images` and register their base names in `photos` in `src/catalog.mjs`. Use HTTPS links for portfolios, reports, papers, datasets and repositories. Grant the intended reviewers access in the source service. File hosting, campaign distribution, payment reconciliation and third-party job feeds are outside this package.
 
-## Vercel
+The database stores versioned records for drafts and milestones with keys for type, ID, owner and change time. Administrative lists and reporting use bounded in-memory filtering. This suits an initial cohort programme. Before large-volume admissions, benchmark the workload, move filters and aggregates to indexed database queries, and introduce pagination for staff lists. See the QA guide for validation boundaries.
 
-1. Open https://vercel.com/new and connect GitHub. Import `Sakhawathossen04/AI4BD`.
-2. Select the repository root (`./`), framework **Other**, Node **22.x**. The version-controlled `vercel.json` sets `npm ci --no-audit --no-fund`, `npm run build`, `dist`, and security headers.
-3. For the first manager preview, leave Environment Variables empty and click **Deploy**. The assigned `*.vercel.app` URL is the one to share. Check deployment protection/access before sharing; a protected preview may require sign-in.
-4. Test the website and ask the team to approve the design. Do not attach the live `ai4bd.net` domain until approved.
-
-See [Deployment & Integrations](docs/DEPLOYMENT.md) for the exact variable names, live-service contracts, and prelaunch checks. Vercel project configuration reference: https://vercel.com/docs/project-configuration/vercel-json.
-
-## Working features and boundaries
-
-- All eight original redesign pages plus a custom 404; responsive navigation, program cards, FAQs, role selection, donation amount choices and educational AI Ethics Simulator.
-- Fellowship application opens the existing external Google Form; availability and actual submission were not verified.
-- The simulator is a synthetic educational model, not actual AI inference or measured results.
-- Newsletter/partnership/donation forms create email drafts unless validated, configured HTTPS endpoints are supplied. No money is collected and nothing is automatically sent in preview mode.
-- Real newsletter delivery, inquiry storage, hosted payments and sponsor dashboard require approved backends and credentials. Privacy/terms are interim notices and need review.
-- The prior unverified attributed testimonials and industry partner names are retained in migration documentation only, not public HTML. Review these files before pushing to a public repository. Confirm the provisional logo, content claims, organization/legal status, actual program dates and contact mailbox before production.
-- Default builds include noindex/nofollow and disallow crawlers. These are not access control; a public Vercel URL is still public. Enable indexing only on the approved production deployment.
-
-See [QA report](docs/QA_REPORT.md) and [website audit](docs/WEBSITE_AUDIT.md).

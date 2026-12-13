@@ -1,15 +1,20 @@
 {
   "name": "ai4bd-website",
-  "version": "1.0.0",
-  "private": true,
-  "description": "AI4BD Accelerate - responsive fellowship website",
+  "version": "2.0.0",
   "type": "module",
-  "engines": { "node": "22.x" },
-  "scripts": {
-    "build": "node scripts/build.mjs",
-    "dev": "npm run build && node scripts/serve.mjs",
-    "preview": "node scripts/serve.mjs",
-    "test": "npm run build && node --test tests/build.test.mjs"
+  "private": true,
+  "engines": {
+    "node": "24.x"
   },
-  "repository": { "type": "git", "url": "git+https://github.com/Sakhawathossen04/AI4BD.git" }
+  "scripts": {
+    "dev": "node --watch scripts/serve.mjs",
+    "start": "node scripts/serve.mjs",
+    "preview": "node scripts/serve.mjs",
+    "build": "node scripts/build.mjs",
+    "db:init": "node scripts/init.mjs",
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs"
+  },
+  "dependencies": {
+    "postgres": "3.4.7"
+  }
 }

@@ -1,0 +1,60 @@
+ .github/workflows/ci.yml                           |   26 [32m+[m[31m-[m
+ .gitignore                                         |    3 [32m+[m
+ .nvmrc                                             |    2 [32m+[m[31m-[m
+ README.md                                          |  130 [32m+[m[31m-[m
+ START_HERE_BN.md                                   |   70 [32m+[m
+ api/site.js                                        |    6 [32m+[m
+ docs/ASSETS.md                                     |   18 [32m+[m
+ docs/LUCIDE-LICENSE                                |   43 [32m+[m
+ docs/MIGRATION.md                                  |   38 [32m+[m
+ docs/QA.md                                         |   39 [32m+[m
+ package-lock.json                                  |   22 [32m+[m[31m-[m
+ package.json                                       |   21 [32m+[m[31m-[m
+ public/assets/client.js                            |  257 [32m+++[m
+ public/assets/field.js                             |  198 [32m+++[m
+ public/assets/fonts/dm-sans-LICENSE.txt            |   93 [32m++[m
+ .../assets/fonts/dm-sans-latin-wght-italic.woff2   |  Bin [31m0[m -> [32m39712[m bytes
+ .../assets/fonts/dm-sans-latin-wght-normal.woff2   |  Bin [31m0[m -> [32m36932[m bytes
+ public/assets/fonts/noto-sans-bengali-LICENSE.txt  |   93 [32m++[m
+ .../noto-sans-bengali-bengali-wght-normal.woff2    |  Bin [31m0[m -> [32m107720[m bytes
+ public/assets/fonts/source-serif-4-LICENSE.txt     |   93 [32m++[m
+ .../fonts/source-serif-4-latin-wght-italic.woff2   |  Bin [31m0[m -> [32m51576[m bytes
+ .../fonts/source-serif-4-latin-wght-normal.woff2   |  Bin [31m0[m -> [32m50936[m bytes
+ public/assets/images/analytics.jpg                 |  Bin [31m0[m -> [32m71186[m bytes
+ public/assets/images/campus.jpg                    |  Bin [31m0[m -> [32m105561[m bytes
+ public/assets/images/code.jpg                      |  Bin [31m0[m -> [32m63371[m bytes
+ public/assets/images/cohort.jpg                    |  Bin [31m0[m -> [32m160898[m bytes
+ public/assets/images/design.jpg                    |  Bin [31m0[m -> [32m101577[m bytes
+ public/assets/images/favicon.svg                   |    1 [32m+[m
+ public/assets/images/future.jpg                    |  Bin [31m0[m -> [32m125933[m bytes
+ public/assets/images/hero.svg                      |    1 [32m+[m
+ public/assets/images/lab.jpg                       |  Bin [31m0[m -> [32m175515[m bytes
+ public/assets/images/mentor.jpg                    |  Bin [31m0[m -> [32m115072[m bytes
+ public/assets/images/partners.jpg                  |  Bin [31m0[m -> [32m113467[m bytes
+ public/assets/images/program.jpg                   |  Bin [31m0[m -> [32m152869[m bytes
+ public/assets/images/seminar.jpg                   |  Bin [31m0[m -> [32m122104[m bytes
+ public/assets/images/student.jpg                   |  Bin [31m0[m -> [32m108540[m bytes
+ public/assets/images/track-1.svg                   |    1 [32m+[m
+ public/assets/images/track-2.svg                   |    1 [32m+[m
+ public/assets/images/track-3.svg                   |    1 [32m+[m
+ public/assets/legacy.js                            |   43 [32m+[m
+ public/assets/simulator.js                         |   41 [32m+[m
+ public/assets/site.css                             | 1718 [32m++++++++++++++++++++[m
+ scripts/build.mjs                                  |   89 [32m+[m[31m-[m
+ scripts/init.mjs                                   |    7 [32m+[m
+ scripts/serve.mjs                                  |   80 [32m+[m[31m-[m
+ src/actions.mjs                                    |  826 [32m++++++++++[m
+ src/catalog.mjs                                    |  502 [32m++++++[m
+ src/db.mjs                                         |  258 [32m+++[m
+ src/icons.mjs                                      |   63 [32m+[m
+ src/portal.mjs                                     |  479 [32m++++++[m
+ src/public.mjs                                     | 1207 [32m++++++++++++++[m
+ src/server.mjs                                     |  301 [32m++++[m
+ src/simulator.mjs                                  |    1 [32m+[m
+ src/staff.mjs                                      |  661 [32m++++++++[m
+ src/ui.mjs                                         |  269 [32m+++[m
+ tests/browser_smoke.py                             |  234 [32m++[m[31m-[m
+ tests/hosted.test.mjs                              |  101 [32m++[m
+ tests/site.test.mjs                                |  460 [32m++++++[m
+ vercel.json                                        |   24 [32m+[m[31m-[m
+ 59 files changed, 8242 insertions(+), 279 deletions(-)

@@ -1,0 +1,479 @@
+import { cfg, canSign, canMail, practice, hash, check } from './db.mjs'
+import {
+  locate,
+  labels,
+  allowed,
+  tickets,
+  topics,
+  transitions,
+  milestones,
+} from './catalog.mjs'
+import {
+  esc,
+  icon,
+  button,
+  link,
+  kicker,
+  section,
+  grid,
+  note,
+  pill,
+  when,
+  fields,
+  field,
+  hidden,
+  select,
+  tick,
+  consent,
+  submit,
+  form,
+  panel,
+  page,
+  empty,
+} from './ui.mjs'
+import { staff } from './staff.mjs'
+const notReady = () =>
+  note(
+    'Online sign-in is not connected. Please email ' +
+      cfg.email +
+      ' for assistance.',
+    'mail',
+  )
+const local = () =>
+  practice && !canMail
+    ? note(
+        'Local practice mode. Use a test email only. Your sign-in code will appear here.',
+        'lock-keyhole',
+      )
+    : ''
+const compact = (tag, title, desc, body) =>
+  page(
+    title,
+    section(
+      '',
+      `<div class="split formpage"><div>${kicker(tag)}<h1>${esc(title)}</h1><p>${esc(desc)}</p></div>${body}</div>`,
+    ),
+  )
+const idField = (id) => hidden('id', id)
+function login(c) {
+  const { l } = c,
+    target =
+      c.path === '/login'
+        ? c.params.get('next') || '/dashboard'
+        : c.path + c.query
+  const body =
+    form(
+      'code',
+      field(
+        'email',
+        l('Email address', 'ইমেইল'),
+        '',
+        'email',
+        true,
+        'autocomplete="email" placeholder="name@example.com"',
+      ),
+      l('Send sign-in code', 'কোড পাঠান'),
+    ) +
+    `<div id="verify" hidden>${form('verify', hidden('email', '') + hidden('challenge', '') + field('code', '8-digit code', '', 'text', true, 'autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8"') + hidden('next', target), 'Verify & continue')}<button type="button" class="textbutton" data-resend>Change email or resend</button></div>`
+  return compact(
+    'AI4BD  /  Applicant portal',
+    l('Sign in', 'সাইন ইন'),
+    l(
+      'Use your email to start an application, return to a draft, book events or check decisions.',
+      'আবেদন, খসড়া, ইভেন্ট ও সিদ্ধান্ত দেখতে ইমেইল দিয়ে প্রবেশ করুন।',
+    ),
+    panel(
+      l('Email verification', 'ইমেইল যাচাই'),
+      canSign ? local() + body : notReady(),
+    ),
+  )
+}
+function newsletter(c, sub) {
+  const confirm = c.path === '/preferences',
+    pending = sub?.pending || '',
+    at = c.user || ''
+  const text = confirm
+    ? sub?.active
+      ? 'Update your interests or unsubscribe at any time.'
+      : 'Confirm the topics you want to receive.'
+    : 'Choose an area of interest. A verified email is required to activate a subscription.'
+  const content =
+    form(
+      'subscribe',
+      field('email', 'Email address', at, 'email', true, at ? 'readonly' : '') +
+        select(
+          'topics',
+          'Email topics',
+          topics,
+          pending || sub?.topics || 'All updates',
+        ) +
+        tick(
+          'consent',
+          'I agree to receive updates on my chosen topic.',
+          false,
+          true,
+        ),
+      c.user ? 'Confirm preferences' : 'Continue to verification',
+    ) +
+    (sub?.active || pending
+      ? form('unsubscribe', '', 'Remove subscription', 'secondary-form')
+      : '')
+  return compact(
+    'AI4BD  /  Email',
+    confirm ? 'Email preferences' : 'Stay connected',
+    text,
+    panel('Newsletter', canSign ? content : notReady()),
+  )
+}
+function wizard(c, cohort, old) {
+  const { l } = c
+  if (old && old.status !== 'draft')
+    return compact(
+      'Admissions',
+      'Application already recorded',
+      'There is one application per intake.',
+      panel('Reference ' + old.reference, link('/dashboard', 'See status')),
+    )
+  const a = old || {},
+    options = cohort.tracks.map((t) => [
+      t,
+      locate(
+        c.cat.tracks.find((x) => x.id === t),
+        c.bn,
+      ).title,
+    ])
+  const pref = a.preferences || [c.params.get('track') || cohort.tracks[0]]
+  const steps = [
+    [
+      l('Your details', 'আপনার তথ্য'),
+      field(
+        'name',
+        'Full name',
+        a.name,
+        'text',
+        true,
+        'maxlength="110" autocomplete="name"',
+      ) +
+        field(
+          'school',
+          'University or organisation',
+          a.school,
+          'text',
+          true,
+          'maxlength="180"',
+        ) +
+        field('email', 'Verified email', c.user, 'email', true, 'readonly'),
+    ],
+    [
+      l('Skills & experience', 'দক্ষতা ও অভিজ্ঞতা'),
+      field(
+        'skills',
+        'Relevant skills and project experience',
+        a.skills,
+        'area',
+        true,
+        'maxlength="2200"',
+      ) +
+        field(
+          'work',
+          'Portfolio or repository (HTTPS, optional)',
+          a.work,
+          'url',
+          false,
+          'maxlength="800" pattern="https://.*"',
+        ) +
+        field(
+          'hours',
+          'Hours available per week',
+          a.hours,
+          'number',
+          true,
+          'min="1" max="100"',
+        ),
+    ],
+    [
+      l('Track preferences', 'ট্র্যাকের পছন্দ'),
+      options
+        .map((_, i) =>
+          select(
+            ['track', 'second', 'third'][i],
+            [
+              'First choice',
+              'Second choice (optional)',
+              'Third choice (optional)',
+            ][i],
+            i ? [['', 'No additional choice'], ...options] : options,
+            pref[i],
+            i === 0,
+          ),
+        )
+        .join('') +
+        field(
+          'statement',
+          'Why this pathway? Describe one problem you want to work on.',
+          a.statement,
+          'area',
+          true,
+          'maxlength="3600"',
+        ),
+    ],
+    [
+      l('Review & submit', 'যাচাই ও জমা'),
+      '<dl id="review-summary"></dl>' + consent(),
+    ],
+  ]
+  return page(
+    'Application',
+    section(
+      '',
+      `<div class="split formpage"><div>${kicker('Application  /  ' + (cohort.tracks[0].startsWith('research') ? 'Axiom' : 'Accelerate'))}<h1>${esc(cohort.title)}</h1><p>${esc(cohort.description)}</p><small>Deadline · ${when(cohort.end)}</small><ol class="steps">${steps.map(([a]) => '<li>' + esc(a) + '</li>').join('')}</ol>${link('/dashboard', 'Dashboard')}</div>
+ <div class="panel">${form('apply', hidden('cohort', cohort.id) + hidden('version', a.version || 0) + steps.map(([title, body], i) => `<div data-step="${i}" ${i ? 'hidden' : ''}><small>STEP ${i + 1} OF 4</small><h2>${title}</h2>${body}</div>`).join('') + `<div class="buttons"><button type="button" class="btn outline" data-back hidden>Back</button><button type="button" class="btn" data-next>Continue ${icon('arrow-right')}</button>${submit('Submit application', 'data-submit hidden')}</div><button type="button" class="textbutton" data-save>Save draft</button><small class="draft-time" aria-live="polite">${a.changed ? 'Last saved · ' + when(a.changed) : 'Continuing saves each completed step.'}</small>`, '', 'wizard')}</div></div>`,
+    ),
+  )
+}
+function applicationCard(a, c) {
+  const selected = a.preferences.map(
+    (x) => c.cat.tracks.find((t) => t.id === x)?.title || x,
+  )
+  const track = c.cat.tracks.find((t) => t.id === a.offer)?.title
+  const resume = c.cat.cohorts.find(
+    (x) => x.id === a.cohort && x.state === 'Open',
+  )
+  return `<article class="panel"><div class="line">${pill(labels[a.status])}<small>${esc(a.reference)}</small></div><h3>${esc(a.title)}</h3><p>${esc(selected.join(' → '))}</p>
+ ${track ? note('Track · ' + track) : ''}${a.note ? '<p>' + esc(a.note) + '</p>' : ''}${a.feedback ? '<h4>Mentor feedback</h4><p>' + esc(a.feedback) + '</p>' : ''}
+ ${a.history ? '<details><summary>History ' + icon('chevron-down') + '</summary>' + a.history.map((h) => '<p>' + labels[h.status] + ' · ' + when(h.at) + '</p>').join('') + '</details>' : ''}
+ ${a.status === 'accepted' ? button('/workspace/' + a.reference, 'Project workspace') : ''}
+ ${a.status === 'draft' ? (resume ? button('/apply/' + a.cohort, 'Resume draft') : note('Intake closed. Draft kept.', 'clock')) : ''}
+ ${a.status === 'offered' ? `<div class="buttons">${form('respond', idField(a.id) + hidden('status', 'accepted'), 'Accept offer', 'confirm') + form('respond', idField(a.id) + hidden('status', 'declined'), 'Decline', 'confirm')}</div>` : transitions[a.status] ? form('respond', idField(a.id) + hidden('status', 'withdrawn'), 'Withdraw application', 'secondary-form confirm') : ''}</article>`
+}
+async function dashboard(c) {
+  const [apps, bookings, p, requests] = await Promise.all(
+    ['application', 'booking', 'profile', 'ticket'].map((k) =>
+      c.db.list(k, c.user),
+    ),
+  )
+  const profile = p[0] || {}
+  return page(
+    'Dashboard',
+    section(
+      '',
+      `<div class="line">${kicker(c.user)}${form('logout', '', 'Sign out', 'mini')}</div><h1>${c.l('My dashboard', 'আমার ড্যাশবোর্ড')}</h1>
+ <div class="buttons">${c.role !== 'student' ? button('/admin', 'Staff workspace') : ''}${button('/apply', 'Applications', 'outline') + button('/preferences', 'Email preferences', 'outline')}</div>`,
+    ) +
+      section(
+        'Applications',
+        apps.length
+          ? grid(apps.map((a) => applicationCard(a, c)).join(''), 2)
+          : empty(
+              'No applications yet',
+              'Choose an intake and save your first draft.',
+              button('/apply', 'Browse intakes'),
+            ),
+        '',
+        'soft',
+      ) +
+      section(
+        'Your bookings',
+        bookings.length
+          ? grid(
+              bookings
+                .map((b) =>
+                  panel(
+                    b.title,
+                    `<p>${when(b.date)}</p>${form('rsvp', idField(b.event) + hidden('cancel', 'yes'), 'Cancel booking', 'secondary-form confirm')}`,
+                  ),
+                )
+                .join(''),
+              2,
+            )
+          : link('/events', 'Browse events and mentoring sessions'),
+      ) +
+      (requests.length
+        ? section(
+            'Your requests',
+            grid(
+              requests
+                .map((t) =>
+                  panel(
+                    tickets[t.type],
+                    pill(t.status) +
+                      `<p>${t.id}</p><p>${esc(t.reply || '')}</p>`,
+                  ),
+                )
+                .join(''),
+              2,
+            ),
+          )
+        : '') +
+      section(
+        'Your professional profile',
+        form(
+          'profile',
+          fields(
+            field('name', 'Name', profile.name) +
+              field(
+                'url',
+                'Public portfolio (optional)',
+                profile.url,
+                'url',
+                false,
+              ),
+          ) +
+            field(
+              'bio',
+              'Professional summary',
+              profile.bio,
+              'area',
+              true,
+              'maxlength="1500"',
+            ) +
+            tick(
+              'share',
+              'Let AI4BD’s partnerships team view this profile to arrange employer introductions. I can withdraw permission here.',
+              profile.share,
+            ),
+          'Save preferences',
+          'panel',
+        ),
+        '',
+        'soft',
+      ),
+  )
+}
+async function workspace(c) {
+  const { db, role, user, cat } = c
+  const key = c.path.split('/').pop()
+  const apps = await db.list(
+    'application',
+    allowed(role, 'director', 'mentor') ? undefined : user,
+  )
+  const a = apps.find((a) => a.reference === key && a.status === 'accepted'),
+    own = a?.owner === user
+  check(
+    a &&
+      (own ||
+        allowed(role, 'director') ||
+        (role === 'mentor' && a.mentor === user)),
+    'Workspace unavailable.',
+    404,
+  )
+  const track = cat.tracks.find((t) => t.id === a.offer)
+  const work = (await db.list('milestone', a.owner)).filter(
+    (m) => m.app === a.id,
+  )
+  const count = work.filter((x) => x.status === 'Approved').length
+  const header = section(
+    '',
+    `<div class="line">${kicker(track.lab ? 'Axiom Research Lab' : 'AI4BD Accelerate')}${link(own ? '/dashboard' : '/admin?tab=reviews', own ? 'Dashboard' : 'Applications')}</div><h1>${c.l('Project workspace', 'প্রকল্পের কাজ')}</h1><p>${esc(a.name)} · ${esc(track.title)} · ${esc(a.reference)}</p>${note(count + ' approved milestones · ' + work.length + ' submitted. ' + (a.mentor ? 'Mentor assigned.' : 'Programme staff can review work until a mentor is assigned.'))}`,
+  )
+  function editor(entry) {
+    const current = entry || {}
+    return form(
+      'milestone',
+      idField(a.id) +
+        hidden('version', current.version || 0) +
+        (entry
+          ? hidden('stage', entry.stage)
+          : select(
+              'stage',
+              'Milestone',
+              milestones.filter((s) => !work.some((m) => m.stage === s)),
+            )) +
+        field(
+          'summary',
+          'Question, work completed, evidence and limitations',
+          current.summary,
+          'area',
+          true,
+          'maxlength="3200"',
+        ) +
+        field(
+          'url',
+          'Report, notebook or repository (HTTPS)',
+          current.url,
+          'url',
+          true,
+        ) +
+        '<small>Grant the team access to the document. Do not include credentials, raw personal data or restricted datasets.</small>' +
+        tick(
+          'request',
+          'I would like to discuss sharing this work. Publication requires a separate editorial review and permission.',
+          current.request,
+        ),
+      entry ? 'Send revision' : 'Submit for review',
+    )
+  }
+  const rows = work
+    .map((m) => {
+      let controls = ''
+      if (own && m.status === 'Revise') controls = editor(m)
+      if (!own && m.status === 'Awaiting review')
+        controls = form(
+          'assessment',
+          idField(a.id) +
+            hidden('workId', m.id) +
+            hidden('version', m.version) +
+            select('status', 'Assessment', ['Revise', 'Approved']) +
+            field(
+              'comment',
+              'Feedback for the fellow',
+              '',
+              'area',
+              true,
+              'maxlength="3000"',
+            ),
+          'Send assessment',
+          'confirm',
+        )
+      return panel(
+        m.stage,
+        `<div class="line">${pill(m.status)}<small>Version ${m.version} · ${when(m.submitted)}</small></div><p class="pre">${esc(m.summary)}</p>${link(m.url, 'Open submitted work')}${m.comment ? note('Reviewer feedback · ' + m.comment) : ''}${m.request ? note('Discussion requested about sharing. This work remains private.', 'lock-keyhole') : ''}${controls}`,
+      )
+    })
+    .join('')
+  return page(
+    'Private project workspace',
+    header +
+      section(
+        '',
+        `<div class="split formpage"><div>${own && work.length < milestones.length ? panel('New milestone', editor()) : panel('Programme brief', '<p>' + esc(track.outcome) + '</p>' + link(track.href, 'View pathway'))}</div><div>${rows || empty('No milestones yet', 'Once work is submitted, this page will show its status and reviewer feedback.')}</div></div>`,
+        '',
+        'soft',
+      ),
+  )
+}
+export async function portal(c) {
+  const { path, user } = c
+  if (path === '/subscribe')
+    return newsletter(c, user && (await c.db.get('subscriber', hash(user))))
+  if (
+    ![
+      '/admin',
+      '/dashboard',
+      '/login',
+      '/preferences',
+      '/application/status',
+    ].includes(path) &&
+    !path.startsWith('/apply/') &&
+    !path.startsWith('/workspace/')
+  )
+    return null
+  if (!user) return login(c)
+  if (path === '/admin') return staff(c)
+  if (path.startsWith('/workspace/')) return workspace(c)
+  if (path === '/preferences')
+    return newsletter(c, await c.db.get('subscriber', hash(user)))
+  if (path.startsWith('/apply/')) {
+    const t = c.cat.cohorts.find((r) => r.id === path.slice(7))
+    check(t, 'Intake not found.', 404)
+    if (t.state !== 'Open')
+      return compact(
+        'Applications',
+        'Intake unavailable',
+        'Applications are currently ' + t.state.toLowerCase() + '.',
+        panel('Next step', link('/apply', 'Other intakes')),
+      )
+    return wizard(c, t, await c.db.get('application', hash(user + '|' + t.id)))
+  }
+  return dashboard(c)
+}
