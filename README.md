@@ -1,4 +1,4 @@
-# AI4BD · Accelerate and Axiom Research Lab
+# AI4BD · Accelerate and AI4BD Research Lab
 
 [বাংলা রান গাইড](START_HERE_BN.md) · [Migration](docs/MIGRATION.md) · [Test guide](docs/QA.md) · [Assets](docs/ASSETS.md)
 
@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open [the homepage](http://localhost:3000), [Axiom](http://localhost:3000/research), [applications](http://localhost:3000/apply) or [staff](http://localhost:3000/admin). Use separate browser profiles for `fellow@example.test` and `admin@example.test`. The eight-digit code appears on screen only during local practice without a configured sender. Use fictional data. Never expose the local development process or a practice database to the public.
+Open [the homepage](http://localhost:3000), [AI4BD Research Lab](http://localhost:3000/research), [applications](http://localhost:3000/apply) or [staff](http://localhost:3000/admin). Use separate browser profiles for `fellow@example.test` and `admin@example.test`. The eight-digit code appears on screen only during local practice without a configured sender. Use fictional data. Never expose the local development process or a practice database to the public.
 
 | Script | Result |
 |---|---|

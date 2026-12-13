@@ -35,6 +35,16 @@ def run(base):
         prepare(page)
         page.goto(base+'/')
         page.click('#motion')
+        assert page.locator('main .trackcard').count() == 0
+        page.locator('.division').filter(has_text='AI4BD Accelerate').click()
+        page.wait_for_url('**/programs')
+        assert page.locator('main .trackcard').count() == 3
+        page.click('main a[href="/programs/compare"]')
+        page.wait_for_url('**/programs/compare')
+        page.goto(base+'/')
+        page.locator('.division').filter(has_text='AI4BD Research Lab').click()
+        page.wait_for_url('**/research')
+        assert page.inner_text('h1') == 'AI4BD Research Lab'
         page.click('button.mobile')
         page.locator('summary').filter(has_text='Research').first.click()
         page.click('#mainnav a[href="/research"]')
@@ -55,7 +65,7 @@ def run(base):
         page.click('#sim-reset')
         assert page.inner_text('#represented')=='2.20M'
         print("Mobile navigation, language, legacy URLs, simulator OK",flush=True)
-        login(page,base,'/apply/demo-axiom?track=research-internship','fellow@example.test')
+        login(page,base,'/apply/demo-research-lab?track=research-internship','fellow@example.test')
         page.fill('input[name=name]','Example applicant')
         page.fill('input[name=school]','Test campus')
         page.click('button[data-save]')

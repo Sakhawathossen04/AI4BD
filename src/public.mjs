@@ -1,5 +1,5 @@
 import { cfg, enabled, token } from './db.mjs'
-import { collections, base, locate, tickets } from './catalog.mjs'
+import { collections, base, labName, locate, tickets } from './catalog.mjs'
 import simulator from './simulator.mjs'
 import {
   esc,
@@ -46,7 +46,7 @@ function home(c) {
   const left = `<section class="hero"><div class="wrap hero-inner"><div class="hero-text">${kicker(l('AI education & research', 'এআই শিক্ষা ও গবেষণা'))}
  <h1>${l('Building the<br>future of <em>AI</em><br>in Bangladesh.', 'বাংলাদেশে<br><em>এআইয়ের</em> ভবিষ্যৎ<br>গড়ছি আমরা।')}</h1>
  <p>${l('We connect emerging talent in Bangladesh with hands-on fellowships, expert mentors and original research.', 'ফেলোশিপ, অভিজ্ঞ মেন্টর ও মৌলিক গবেষণার মাধ্যমে বাংলাদেশের নতুন প্রজন্মকে এগিয়ে নিচ্ছি।')}</p>
- <div class="buttons">${button('/programs', l('Explore fellowships', 'ফেলোশিপ দেখুন'), '', 'arrow-right')}${button('/research', l('Axiom Research Lab', 'অ্যাক্সিওম রিসার্চ ল্যাব'), 'outline')}</div></div>
+ <div class="buttons">${button('/programs', l('Explore fellowships', 'ফেলোশিপ দেখুন'), '', 'arrow-right')}${button('/research', labName, 'outline')}</div></div>
  <div class="field"><canvas id="field" width="760" height="640" aria-label="Rotating network of connected points"></canvas><div class="figurebar"><span>${icon('audio-lines', 15)} FIG. 01 &nbsp; / &nbsp; NEURAL FIELD</span><button id="motion" aria-label="Pause animation">${icon('pause', 14)}${icon('play', 14)}</button></div></div>
  </div></section>`
   const divisions = section(
@@ -64,7 +64,7 @@ function home(c) {
       ],
       [
         l('Research & development', 'গবেষণা ও উন্নয়ন'),
-        'Axiom Research Lab',
+        labName,
         '/research',
         'lab',
         l(
@@ -100,12 +100,6 @@ function home(c) {
     ),
     left +
       divisions +
-      section(
-        l('Find your fellowship', 'ফেলোশিপ বেছে নিন'),
-        trackCards(c),
-        link('/programs/compare', l('Compare tracks', 'তুলনা করুন')),
-        'soft',
-      ) +
       (open.length
         ? section(
             l('Intake calendar', 'ব্যাচের সময়সূচি'),
@@ -149,7 +143,7 @@ function home(c) {
       ) +
       cta(c),
     l(
-      'Explore AI4BD Accelerate fellowships, Axiom Research Lab, mentoring and practical AI education for Bangladesh.',
+      `Explore AI4BD Accelerate fellowships, ${labName}, mentoring and practical AI education for Bangladesh.`,
       'বাংলাদেশের জন্য এআই শিক্ষা ও গবেষণা।',
     ),
   )
@@ -277,10 +271,10 @@ function programmes(c) {
 function research(c) {
   const { l } = c
   return page(
-    'Axiom Research Lab',
+    labName,
     intro(
       l('AI4BD  /  Research & development', 'এআইফরবিডি  /  গবেষণা ও উন্নয়ন'),
-      'Axiom Research Lab',
+      labName,
       l(
         'An AI4BD research division exploring Bangla language technology, trustworthy evaluation and efficient AI systems.',
         'বাংলা ভাষা, এআইয়ের নির্ভরযোগ্যতা ও কম্পিউট দক্ষতা নিয়ে AI4BD-এর গবেষণা বিভাগ।',
@@ -349,7 +343,7 @@ function programme(c, t) {
   const stages = t.lab
     ? ['Scope', 'Protocol', 'Experiment', 'Review']
     : ['Foundations', 'Practice', 'Project', 'Presentation']
-  const sub = t.lab ? 'Axiom Research Lab' : 'AI4BD Accelerate'
+  const sub = t.lab ? labName : 'AI4BD Accelerate'
   return page(
     a.title,
     intro(
@@ -629,7 +623,7 @@ async function collection(c, type, part) {
   return page(
     label,
     intro(
-      path.startsWith('/research') ? 'Axiom Research Lab' : 'AI4BD',
+      path.startsWith('/research') ? labName : 'AI4BD',
       label,
       sub,
       button(...actions[type]),
@@ -660,7 +654,7 @@ const info = {
       ],
       [
         'atom',
-        'Axiom Research Lab',
+        labName,
         'Investigate local questions with rigorous and reproducible methods.',
         '/research',
       ],
@@ -876,7 +870,7 @@ const topics = {
     'Research',
     'Competition',
   ],
-  alumni: ['Accelerate graduate', 'Axiom alumnus'],
+  alumni: ['Accelerate graduate', `${labName} alumnus`],
   story: ['Student story', 'Project guide', 'Campus news'],
   collaborate: ['Project proposal', 'Supervision', 'Data partnership'],
   contact: [
@@ -1042,7 +1036,7 @@ export async function publicView(c) {
         section(
           '',
           grid(
-            `<div><h2>AI4BD Accelerate</h2>${intakes(c, null, 'study')}</div><div><h2>Axiom Research Lab</h2>${intakes(c, null, 'lab')}</div>`,
+            `<div><h2>AI4BD Accelerate</h2>${intakes(c, null, 'study')}</div><div><h2>${labName}</h2>${intakes(c, null, 'lab')}</div>`,
             2,
           ),
         ),

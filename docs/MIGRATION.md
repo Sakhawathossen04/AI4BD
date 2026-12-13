@@ -6,7 +6,7 @@ The source baseline is [Sakhawathossen04/AI4BD](https://github.com/Sakhawathosse
 
 1. Keep a clean copy of the current repository and branch from its current main. Compare any later upstream changes with the baseline above before merging. Preserve Git history and your private local settings.
 2. Put the contents of this package at the repository root, including dotfiles. Replace the previous build scripts, package files, workflow, documentation, server and test setup. The old `src/config`, `src/pages`, `src/images`, `src/styles`, `src/templates`, `src/scripts` and `src/partials` belong to the previous generator. Review those paths for any new work before retiring them in the migration branch. Existing assets used by this build are under `public/assets`.
-3. Retire the old `tests/build.test.mjs` when replacing the legacy tests. It checks the retired HTML generator and would be picked up by the new test pattern. If you maintain the original browser fixture separately, keep the new `tests/browser_smoke.py` in this project.
+3. Use the bundled `tests/build.test.mjs` to check the server-rendered pages, assets and Vercel routing. If you maintain the original browser fixture separately, keep the new `tests/browser_smoke.py` in this project.
 4. Install, run the checks, review the diff, then push your branch if ready. Check the Vercel project’s root directory and remove old dashboard overrides that force a static export. Use a separate preview database.
 5. Keep the old deployment available for rollback. The new project has no migration that imports private submissions from external forms. Existing Google Form responses remain with the form owner. If records are to be imported later, first reconcile consent, fields and duplicate applicants.
 
@@ -31,7 +31,7 @@ Fragments remain in the browser. The three legacy pages that use fragments load 
 
 - Confirm the UK organisation name, email, legal notice and local contact process. No registration number or partner endorsements have been invented.
 - In Programmes, review the original three Accelerate tracks, duration, fees, available equipment and time commitments. Publish an intake with actual dates and capacity. The homepage, FAQ and programme views use the same intake state.
-- In Axiom, verify supervision, compensation, permitted data, deliverables and time allocation for each call. Use Research projects for approved studies and AI R&D for research directions. Enter approved researcher profiles individually.
+- In AI4BD Research Lab, verify supervision, compensation, permitted data, deliverables and time allocation for each call. Use Research projects for approved studies and AI R&D for research directions. Enter approved researcher profiles individually.
 - In Publications, use the tag for status, such as Preprint or Published. Give the actual authors, date, venue and persistent HTTPS link. Only use publicly shareable material. An internal milestone approval does not create a public entry.
 - Replace illustrative briefs with verified projects after consent. Add real events, alumni, mentors, partners, staff, careers, outcomes and reports as the organisation confirms them. Hide or edit sample briefs through Publishing.
 - Check English and Bangla versions, contact preferences, incoming mail, private permissions, archived vacancies and mobile rendering before announcing the launch.

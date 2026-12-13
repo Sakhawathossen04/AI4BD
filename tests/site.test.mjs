@@ -25,7 +25,7 @@ Object.assign(env, {
 })
 const { default: handler, paths } = await import('../src/server.mjs')
 const { hash, database, close } = await import('../src/db.mjs')
-const { state, catalog } = await import('../src/catalog.mjs')
+const { state, catalog, topicLabel } = await import('../src/catalog.mjs')
 const server = createServer(handler)
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
 const base = 'http://127.0.0.1:' + server.address().port
@@ -78,7 +78,7 @@ async function login(email) {
 let admin, student, other
 const studentMail = 'fellow@example.test',
   otherMail = 'second@example.test'
-const cohort = 'demo-axiom',
+const cohort = 'demo-research-lab',
   track = 'research-internship',
   id = hash(studentMail + '|' + cohort)
 const apply = {
@@ -391,6 +391,19 @@ test('Enquiry deduplication, replies, opt-in profiles and email preferences', as
   assert.ok(!(await read.get('subscriber', hash(studentMail))).active)
   await post(sub, student)
   assert.ok((await read.get('subscriber', hash(studentMail))).active)
+  const research = 'AI4BD Research Lab calls'
+  assert.equal(topicLabel('Previous lab research calls'), research)
+  await post({ ...sub, topics: research }, student)
+  assert.ok(
+    (await get('/preferences', student)).includes(
+      'selected>AI4BD Research Lab calls</option>',
+    ),
+  )
+  assert.ok(
+    (await get('/admin?tab=access', admin)).includes(
+      studentMail + ' · ' + research,
+    ),
+  )
   await post({ action: 'unsubscribe' }, student)
   assert.equal(await read.get('subscriber', hash(studentMail)), null)
   const profile = {

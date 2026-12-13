@@ -1,4 +1,5 @@
 import { cfg } from './db.mjs'
+export const labName = 'AI4BD Research Lab'
 export const tracks = [
   [
     'ai-ml',
@@ -39,7 +40,7 @@ export const tracks = [
   [
     'research-fellowship',
     'Research Fellowship',
-    'Axiom Research Lab',
+    labName,
     'Develop a focused research question with a supervisor, from literature review to a reproducible result.',
     'A project or technical writing sample, familiarity with the research area and time for regular supervision.',
     'Define a question and review related work|Agree data permissions and a baseline|Run controlled experiments and log results|Write a technical report for review',
@@ -51,7 +52,7 @@ export const tracks = [
   [
     'research-internship',
     'Research Internship',
-    'Axiom Research Lab',
+    labName,
     'Work alongside a project lead on a scoped task in data, experiments or evaluation.',
     'Students and early-career practitioners with basic Python skills and an example of previous work.',
     'Understand the study protocol|Reproduce the baseline|Test one change|Report findings and hand over the code',
@@ -158,13 +159,13 @@ export const collections = {
   ],
   studies: [
     'Research projects',
-    'Approved studies, supervisors and project opportunities at Axiom Research Lab.',
+    `Approved studies, supervisors and project opportunities at ${labName}.`,
     'গবেষণা প্রকল্প',
     'design',
   ],
   publications: [
     'Research publications',
-    'Browse Axiom papers and preprints by author, topic, year and status.',
+    `Browse papers and preprints from ${labName} by author, topic, year and status.`,
     'গবেষণা প্রকাশনা',
     'lab',
   ],
@@ -390,9 +391,11 @@ export function state(c, now = Date.now()) {
 export const sample = () =>
   !cfg.demo
     ? []
-    : ['accelerate', 'axiom'].map((slug, i) => ({
+    : ['accelerate', 'research-lab'].map((slug, i) => ({
         id: 'demo-' + slug,
-        title: i ? 'Axiom · Practice call' : 'Accelerate · Practice intake',
+        title: i
+          ? `${labName} · Practice call`
+          : 'Accelerate · Practice intake',
         tracks: tracks.filter((t) => t.lab === !!i).map((t) => t.id),
         start: '2024-01-01T00:00:00Z',
         end: '2034-01-01T00:00:00Z',
@@ -467,10 +470,14 @@ export const transitions = {
   interview: ['offered', 'waitlist', 'rejected'],
   waitlist: ['offered', 'rejected'],
 }
+const researchCalls = `${labName} calls`
+// Stored preferences used to include the lab's former name.
+export const topicLabel = (topic) =>
+  topic?.endsWith(' research calls') ? researchCalls : topic
 export const topics = [
   'All updates',
   'Accelerate fellowships',
-  'Axiom research calls',
+  researchCalls,
   'Mentorship & events',
   'Careers',
   'University partnerships',

@@ -10,6 +10,7 @@ import {
   labels,
   transitions,
   partnerTicket,
+  topicLabel,
 } from './catalog.mjs'
 import {
   esc,
@@ -616,7 +617,7 @@ export async function staff(c) {
         'Confirmed newsletter subscribers',
         subs
           .filter((s) => s.active)
-          .map((s) => note(s.owner + ' · ' + s.topics, 'mail'))
+          .map((s) => note(s.owner + ' · ' + topicLabel(s.topics), 'mail'))
           .join('') || none(),
       ) +
       details(

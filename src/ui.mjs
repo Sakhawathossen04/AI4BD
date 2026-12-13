@@ -1,6 +1,6 @@
 import icons from './icons.mjs'
 import { cfg } from './db.mjs'
-import { collections, base, locate, tracks } from './catalog.mjs'
+import { collections, base, labName, locate, tracks } from './catalog.mjs'
 export const esc = (s) =>
   String(s ?? '').replace(
     /[&<>"']/g,
@@ -118,7 +118,7 @@ export const navGroups = [
     'Research',
     'গবেষণা',
     [
-      ['/research', 'Axiom Research Lab', 'অ্যাক্সিওম রিসার্চ ল্যাব'],
+      ['/research', labName, labName],
       ...tracks.slice(3).map(track),
       ['/research/publications', 'Publications', 'প্রকাশনা'],
       ['/research/projects', 'Research projects', 'গবেষণা প্রকল্প'],
@@ -263,7 +263,7 @@ export function frame(c, p) {
   const description = esc(
     p.summary ||
       p.title +
-        ' — AI4BD Accelerate and Axiom Research Lab. AI education and research for Bangladesh.',
+        ` — AI4BD Accelerate and ${labName}. AI education and research for Bangladesh.`,
   )
   return `<!doctype html><html lang="${bn ? 'bn' : 'en-GB'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(p.title)} | AI4BD</title><meta name="description" content="${description}"><meta name="robots" content="${index ? 'index,follow' : 'noindex,nofollow'}"><meta name="theme-color" content="#801323"><meta property="og:title" content="${esc(p.title)} | AI4BD"><meta property="og:description" content="${description}">${cfg.site && !c.private ? `<link rel="canonical" href="${canonical}"><link rel="alternate" hreflang="en" href="${esc(cfg.site + path)}"><link rel="alternate" hreflang="bn" href="${esc(cfg.site + '/bn' + path)}"><meta property="og:image" content="${esc(cfg.site)}/assets/images/${path.startsWith('/research') ? 'lab' : 'seminar'}.jpg">` : ''}<link rel="icon" href="/assets/images/favicon.svg"><link rel="stylesheet" href="/assets/site.css"><script defer src="/assets/client.js"></script>${path === '/' ? '<script defer src="/assets/field.js"></script>' : ''}${path === '/learn/bangla-ai-simulator' ? '<script defer src="/assets/simulator.js"></script>' : ''}</head><body class="${path.startsWith('/research') ? 'lab' : ''}"><a class="skip" href="#main">Skip to content</a>${bn ? body.replace(/(?<!data-language )(href|action)="\/(?!assets\/|bn\/|\/|actions)/g, '$1="/bn/') : body}<noscript>Enable JavaScript to use forms and interactive controls.</noscript></body></html>`
 }

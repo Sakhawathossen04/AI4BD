@@ -1,74 +1,195 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { readFileSync, existsSync, readdirSync } from 'node:fs';
-import { resolve, relative, dirname, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { execFileSync, spawn } from 'node:child_process';
-import { once } from 'node:events';
-import { createServer } from 'node:net';
+import test, { before, after } from 'node:test'
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { execFileSync, spawn } from 'node:child_process'
+import { createServer } from 'node:net'
+import { once } from 'node:events'
+import { resolve } from 'node:path'
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const dist = resolve(root, 'dist');
-const pages = readdirSync(dist).filter(f => f.endsWith('.html'));
-const read = file => readFileSync(resolve(dist, file), 'utf8');
-const ids = html => [...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
-const resolvePath = pathname => decodeURIComponent(pathname === '/' ? '/index.html' : pathname).replace(/^\//,'');
-
-test('all eight website pages and custom 404 are built', () => {
-  assert.deepEqual(pages.sort(), ['404.html','about.html','contact.html','donate.html','index.html','partner.html','privacy.html','programs.html','terms.html']);
-});
-for (const file of pages) {
-  test(`${file}: metadata, IDs, forms and local targets`, () => {
-    const html = read(file);
-    assert.equal((html.match(/<h1\b/g)||[]).length, 1);
-    assert.match(html, /<title>[^<]+\| AI4BD<\/title>/);
-    assert.match(html, /<meta name="description" content="[^"]+"/);
-    assert.match(html, /<meta name="viewport"/);
-    assert.ok(!/\{\{[A-Z]+\}\}/.test(html),'unresolved template token');
-    assert.ok(!html.includes('data-legacy-impact'),'unapproved claims must not be shipped');
-    const pageIds = ids(html);
-    assert.equal(pageIds.length,new Set(pageIds).size,'duplicate IDs');
-    for(const match of html.matchAll(/<(?:form)\b[^>]*>[\s\S]*?<\/form>/g)) {
-      assert.match(match[0], /<form\b[^>]*method="post"/);
-      assert.match(match[0], /<button\b[^>]*type="submit"[^>]*disabled/);
-    }
-    for(const match of html.matchAll(/\b(?:href|src)="([^"]+)"/g)) {
-      const value = match[1].replaceAll('&amp;','&');
-      const url = new URL(value,`https://ai4bd.test/${file}`);
-      if(url.origin!=='https://ai4bd.test') continue;
-      const name = resolvePath(url.pathname);
-      const target=resolve(dist,name);
-      assert.ok(target.startsWith(dist+sep), `${file}: path escapes dist`);
-      assert.ok(existsSync(target), `${file}: broken target ${value}`);
-      if(url.hash) assert.ok(ids(read(name)).includes(decodeURIComponent(url.hash.slice(1))),`${file}: broken fragment ${value}`);
-    }
-  });
+const root = resolve(import.meta.dirname, '..')
+const dist = resolve(root, 'dist')
+const read = (file) => readFileSync(resolve(root, file), 'utf8')
+const main = (html) => html.split('<main id="main">')[1].split('</main>')[0]
+let server, base
+before(async () => {
+  if (!existsSync(dist))
+    execFileSync(process.execPath, ['scripts/build.mjs'], { cwd: root })
+  const probe = createServer()
+  probe.listen(0, '127.0.0.1')
+  await once(probe, 'listening')
+  const port = probe.address().port
+  await new Promise((r) => probe.close(r))
+  base = 'http://127.0.0.1:' + port
+  server = spawn(process.execPath, ['scripts/serve.mjs'], {
+    cwd: root,
+    env: {
+      ...process.env,
+      PORT: String(port),
+      NODE_ENV: 'production',
+      DATABASE_URL: '',
+      RESEND_API_KEY: '',
+      MAIL_FROM: '',
+      AI4BD_SITE_URL: base,
+    },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  })
+  await Promise.race([
+    once(server.stdout, 'data'),
+    once(server, 'exit').then(() => {
+      throw Error('Preview exited before startup')
+    }),
+  ])
+})
+after(() => {
+  server?.kill()
+})
+async function get(path) {
+  const r = await fetch(base + path)
+  assert.equal(r.status, 200, path)
+  return r.text()
 }
-test('browser scripts pass Node syntax validation', () => {
-  for(const file of ['assets/js/config.js','assets/js/app.js']) execFileSync(process.execPath,['--check',resolve(dist,file)]);
-});
-test('only deployable static files are emitted', () => {
-  for(const entry of readdirSync(dist,{recursive:true})) {
-    assert.ok(!/(?:^|[\\/])(?:\.env|node_modules|docs|tests|\.git|src)(?:[\\/]|$)/.test(entry),entry);
+
+test('Vercel serves assets from dist and renders pages via the site function', () => {
+  const cfg = JSON.parse(read('vercel.json'))
+  assert.equal(cfg.framework, null)
+  assert.equal(cfg.buildCommand, 'npm run build')
+  assert.equal(cfg.outputDirectory, 'dist')
+  assert.ok(
+    cfg.rewrites.some(
+      (r) => r.source === '/' && r.destination.startsWith('/api/site'),
+    ),
+  )
+  assert.ok(cfg.rewrites.some((r) => r.destination === '/api/site'))
+  assert.ok(existsSync(resolve(root, 'api/site.js')))
+  assert.deepEqual(readdirSync(dist), ['assets'])
+  for (const file of readdirSync(dist, { recursive: true })) {
+    assert.doesNotMatch(
+      file,
+      /(^|[\\/])(\.env.*|node_modules|docs|tests|\.git|src)([\\/]|$)/,
+    )
   }
-  assert.ok(existsSync(resolve(dist,'robots.txt')));
-});
-test('Vercel settings match the build', () => {
-  const cfg=JSON.parse(readFileSync(resolve(root,'vercel.json'),'utf8'));
-  assert.equal(cfg.framework,null);assert.equal(cfg.buildCommand,'npm run build');assert.equal(cfg.outputDirectory,'dist');
-});
-test('local HTTP preview serves pages, assets and real 404 responses', {timeout:10000}, async () => {
-  const probe=createServer();probe.listen(0,'127.0.0.1');await once(probe,'listening');const port=probe.address().port;await new Promise(r=>probe.close(r));
-  const child=spawn(process.execPath,[resolve(root,'scripts/serve.mjs')],{env:{...process.env,PORT:String(port)},stdio:['ignore','pipe','pipe']});
-  try {
-    await Promise.race([once(child.stdout,'data'),once(child,'exit').then(()=>{throw Error('Preview server exited early');})]);
-    const base=`http://127.0.0.1:${port}`;
-    const rootRes=await fetch(base);assert.equal(rootRes.status,200);assert.match(await rootRes.text(),/<h1/);
-    for(const name of pages.filter(p=>p!=='404.html')) assert.equal((await fetch(`${base}/${name}`)).status,200,name);
-    const js=await fetch(`${base}/assets/js/app.js`);assert.equal(js.status,200);assert.match(js.headers.get('content-type'),/javascript/);assert.equal(js.headers.get('x-content-type-options'),'nosniff');
-    const missing=await fetch(`${base}/unknown/deep/path`);assert.equal(missing.status,404);assert.match(await missing.text(),/This page could not be found/);
-    assert.equal((await fetch(`${base}/.env.example`)).status,404);
-    assert.equal((await fetch(`${base}/`,{method:'POST',body:'test'})).status,405);
-    const head=await fetch(base,{method:'HEAD'});assert.equal(head.status,200);assert.equal(await head.text(),'');
-  } finally { child.kill(); }
-});
+  for (const js of ['client', 'field', 'legacy', 'simulator']) {
+    const file = 'assets/' + js + '.js'
+    assert.equal(read('dist/' + file), read('public/' + file))
+    execFileSync(process.execPath, ['--check', resolve(dist, file)])
+  }
+})
+
+test('Both languages keep tracks and comparison in Accelerate, with two home divisions', async () => {
+  for (const prefix of ['', '/bn']) {
+    const home = main(await get(prefix + '/'))
+    const programmes = main(await get(prefix + '/programs'))
+    const lab = await get(prefix + '/research')
+    assert.equal((home.match(/class="division d[01]"/g) || []).length, 2)
+    assert.match(home, /<h3>AI4BD Accelerate<\/h3>/)
+    assert.match(home, /<h3>AI4BD Research Lab<\/h3>/)
+    assert.ok(
+      home.includes('href="' + prefix + '/programs" class="division d0"'),
+    )
+    assert.ok(
+      home.includes('href="' + prefix + '/research" class="division d1"'),
+    )
+    assert.doesNotMatch(
+      home,
+      /class="trackcard"|\/programs\/compare|track-\d\.svg/,
+    )
+    assert.equal((programmes.match(/class="trackcard"/g) || []).length, 3)
+    for (const slug of ['ai-ml', 'ai-product', 'ai-marketing', 'compare'])
+      assert.ok(
+        programmes.includes('href="' + prefix + '/programs/' + slug + '"'),
+        slug,
+      )
+    assert.match(lab, /<title>AI4BD Research Lab \| AI4BD<\/title>/)
+    assert.match(main(lab), /<h1>AI4BD Research Lab<\/h1>/)
+    for (const slug of ['research-fellowship', 'research-internship'])
+      assert.ok(
+        main(lab).includes('href="' + prefix + '/research/' + slug + '"'),
+      )
+    assert.match(
+      main(await get(prefix + '/apply')),
+      /<h2>AI4BD Research Lab<\/h2>/,
+    )
+  }
+})
+
+test('Server-rendered pages have metadata, unique IDs, functional links and forms', async () => {
+  const pages = [
+    '/',
+    '/about',
+    '/contact',
+    '/sponsor',
+    '/partners',
+    '/privacy',
+    '/programs',
+    '/terms',
+    '/research',
+    '/research/publications',
+    '/apply',
+  ]
+  const targets = new Set()
+  for (const path of pages) {
+    const html = await get(path)
+    assert.equal((html.match(/<h1\b/g) || []).length, 1, path)
+    assert.match(html, /<title>[^<]+\| AI4BD<\/title>/)
+    assert.match(html, /<meta name="description" content="[^"]+"/)
+    assert.match(html, /<meta name="viewport"/)
+    assert.doesNotMatch(html, /\{\{[A-Z]+\}\}|data-legacy-impact/)
+    const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1])
+    assert.equal(ids.length, new Set(ids).size, path)
+    for (const [form] of html.matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/g)) {
+      if (form.includes('class="post ')) {
+        assert.match(form, /method="post" action="\/actions"/)
+        assert.match(form, /type="submit"/)
+      } else assert.match(form, /class="filter"/)
+    }
+    for (const [, value] of html.matchAll(/\b(?:href|src)="([^"]+)"/g)) {
+      const url = new URL(value.replaceAll('&amp;', '&'), base + path)
+      if (url.origin !== base) continue
+      if (url.hash && url.pathname === path)
+        assert.ok(ids.includes(url.hash.slice(1)), value)
+      targets.add(url.pathname + url.hash)
+    }
+  }
+  for (const target of targets) {
+    const url = new URL(target, base)
+    const r = await fetch(url)
+    assert.equal(r.status, 200, target)
+    if (url.hash)
+      assert.ok(
+        (await r.text()).includes('id="' + url.hash.slice(1) + '"'),
+        target,
+      )
+    else await r.arrayBuffer()
+  }
+})
+
+test('Legacy entries, public assets, robots, HEAD and error responses still work', async () => {
+  for (const path of [
+    'index',
+    'about',
+    'contact',
+    'donate',
+    'partner',
+    'privacy',
+    'programs',
+    'terms',
+  ])
+    await get('/' + path + '.html')
+  assert.match(await get('/robots.txt'), /User-agent:/)
+  const js = await fetch(base + '/assets/client.js')
+  assert.equal(js.status, 200)
+  assert.match(js.headers.get('content-type'), /javascript/)
+  assert.equal(js.headers.get('x-content-type-options'), 'nosniff')
+  const missing = await fetch(base + '/unknown/deep/path')
+  assert.equal(missing.status, 404)
+  assert.match(await missing.text(), /This page could not be found/)
+  assert.equal((await fetch(base + '/.env.example')).status, 404)
+  assert.equal(
+    (await fetch(base, { method: 'POST', body: 'test' })).status,
+    404,
+  )
+  assert.equal((await fetch(base, { method: 'PATCH' })).status, 405)
+  const head = await fetch(base, { method: 'HEAD' })
+  assert.equal(head.status, 200)
+  assert.equal(await head.text(), '')
+})

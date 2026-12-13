@@ -5,6 +5,8 @@ import {
   allowed,
   tickets,
   topics,
+  labName,
+  topicLabel,
   transitions,
   milestones,
 } from './catalog.mjs'
@@ -105,7 +107,7 @@ function newsletter(c, sub) {
           'topics',
           'Email topics',
           topics,
-          pending || sub?.topics || 'All updates',
+          topicLabel(pending || sub?.topics) || 'All updates',
         ) +
         tick(
           'consent',
@@ -226,7 +228,7 @@ function wizard(c, cohort, old) {
     'Application',
     section(
       '',
-      `<div class="split formpage"><div>${kicker('Application  /  ' + (cohort.tracks[0].startsWith('research') ? 'Axiom' : 'Accelerate'))}<h1>${esc(cohort.title)}</h1><p>${esc(cohort.description)}</p><small>Deadline · ${when(cohort.end)}</small><ol class="steps">${steps.map(([a]) => '<li>' + esc(a) + '</li>').join('')}</ol>${link('/dashboard', 'Dashboard')}</div>
+      `<div class="split formpage"><div>${kicker('Application  /  ' + (cohort.tracks[0].startsWith('research') ? labName : 'Accelerate'))}<h1>${esc(cohort.title)}</h1><p>${esc(cohort.description)}</p><small>Deadline · ${when(cohort.end)}</small><ol class="steps">${steps.map(([a]) => '<li>' + esc(a) + '</li>').join('')}</ol>${link('/dashboard', 'Dashboard')}</div>
  <div class="panel">${form('apply', hidden('cohort', cohort.id) + hidden('version', a.version || 0) + steps.map(([title, body], i) => `<div data-step="${i}" ${i ? 'hidden' : ''}><small>STEP ${i + 1} OF 4</small><h2>${title}</h2>${body}</div>`).join('') + `<div class="buttons"><button type="button" class="btn outline" data-back hidden>Back</button><button type="button" class="btn" data-next>Continue ${icon('arrow-right')}</button>${submit('Submit application', 'data-submit hidden')}</div><button type="button" class="textbutton" data-save>Save draft</button><small class="draft-time" aria-live="polite">${a.changed ? 'Last saved · ' + when(a.changed) : 'Continuing saves each completed step.'}</small>`, '', 'wizard')}</div></div>`,
     ),
   )
@@ -364,7 +366,7 @@ async function workspace(c) {
   const count = work.filter((x) => x.status === 'Approved').length
   const header = section(
     '',
-    `<div class="line">${kicker(track.lab ? 'Axiom Research Lab' : 'AI4BD Accelerate')}${link(own ? '/dashboard' : '/admin?tab=reviews', own ? 'Dashboard' : 'Applications')}</div><h1>${c.l('Project workspace', 'প্রকল্পের কাজ')}</h1><p>${esc(a.name)} · ${esc(track.title)} · ${esc(a.reference)}</p>${note(count + ' approved milestones · ' + work.length + ' submitted. ' + (a.mentor ? 'Mentor assigned.' : 'Programme staff can review work until a mentor is assigned.'))}`,
+    `<div class="line">${kicker(track.lab ? labName : 'AI4BD Accelerate')}${link(own ? '/dashboard' : '/admin?tab=reviews', own ? 'Dashboard' : 'Applications')}</div><h1>${c.l('Project workspace', 'প্রকল্পের কাজ')}</h1><p>${esc(a.name)} · ${esc(track.title)} · ${esc(a.reference)}</p>${note(count + ' approved milestones · ' + work.length + ' submitted. ' + (a.mentor ? 'Mentor assigned.' : 'Programme staff can review work until a mentor is assigned.'))}`,
   )
   function editor(entry) {
     const current = entry || {}

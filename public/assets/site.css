@@ -518,6 +518,9 @@ nav details[open] summary,
 .section.paths {
   padding-top: 52px;
 }
+.section.paths + .feature {
+  padding-top: 0;
+}
 .section-head,
 .line {
   justify-content: space-between;

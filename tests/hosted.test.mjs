@@ -50,7 +50,7 @@ test('Hosted endpoint disables practice intakes, local codes and preview indexin
   assert.equal(r.status, 200)
   const html = await r.text()
   assert.match(html, /Next intake to be announced/)
-  assert.doesNotMatch(html, /Practice intake|demo-axiom/)
+  assert.doesNotMatch(html, /Practice intake|demo-research-lab/)
   const email = 'staff-hosted@example.test'
   const request = await action({ action: 'code', email })
   const data = await request.json()

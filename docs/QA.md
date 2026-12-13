@@ -10,7 +10,7 @@ npm run build
 npm test
 ```
 
-The Node suite has 14 tests. It renders the 60 initial public paths in both language modes and checks internal page targets and image references. The counts describe the starting catalogue. New published items receive more detail URLs. A language route can use English fallback text.
+The Node suite checks the homepage divisions, the three Accelerate tracks and comparison link, and the AI4BD Research Lab name. It renders the 60 initial public paths in both language modes and checks internal page targets and image references. The counts describe the starting catalogue. New published items receive more detail URLs. A language route can use English fallback text.
 
 The suite also covers opening and closing times, one-use codes, session revocation, form validation, simultaneous submissions, applicant isolation, staff permissions, enrolment capacity, feedback, revised work, last-seat event booking, profile consent, publishing, restoration, FAQ changes, notifications and restricted inboxes.
 
