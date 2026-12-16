@@ -87,12 +87,15 @@
       location.assign('/dashboard')
       return
     }
-    location.assign(
-      (document.documentElement.lang === 'bn' ? '/bn' : '') +
-        target.pathname +
-        target.search +
-        target.hash,
-    )
+    const dest = (document.documentElement.lang === 'bn' ? '/bn' : '') +
+      target.pathname + target.search
+    // Fragment-only navigation does not fetch the server's updated HTML.
+    if (target.hash && dest === location.pathname + location.search) {
+      history.replaceState(null, '', dest + target.hash)
+      location.reload()
+      return
+    }
+    location.assign(dest + target.hash)
   }
   async function post(form, mode) {
     if (form.dataset.busy) return
