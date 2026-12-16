@@ -240,7 +240,7 @@ export function frame(c, p) {
   const body =
     strip +
     `<header><div class="wrap navbar">${brand}<nav id="mainnav" aria-label="Main">${nav}<a class="mobonly" href="/portals">${l("Portals","পোর্টাল")}</a><a class="mobonly" href="/apply">${apply}</a><a class="mobonly" href="/dashboard">${l('Applicant portal', 'ড্যাশবোর্ড')}</a></nav>
- <div class="tools"><a class="onlyicon" aria-label="Search" href="/search">${icon('search', 20)}</a><a class="lang" data-language href="${langurl}">${bn ? 'EN' : 'বাংলা'}</a><a class="onlyicon account" href="${user ? '/dashboard' : '/portals'}">${icon(user ? 'layout-dashboard' : 'user-round')}<span>${user ? l('Dashboard','ড্যাশবোর্ড') : l('Portals','পোর্টাল')}</span></a>${button('/apply', apply, 'compact')}<button aria-label="Menu" class="onlyicon mobile" aria-expanded="false" aria-controls="mainnav">${icon('menu', 24)}</button></div></div></header>
+ <div class="tools"><a class="onlyicon" aria-label="Search" href="/search">${icon('search', 20)}</a><a class="lang" data-language href="${langurl}">${bn ? 'EN' : 'বাংলা'}</a><a class="onlyicon account" aria-label="${user ? l('My dashboard','আমার ড্যাশবোর্ড') : l('Sign in or create an account','লগইন অথবা নিবন্ধন')}" href="${user ? '/dashboard' : '/portals'}">${icon(user ? 'layout-dashboard' : 'user-round')}<span>${user ? l('Dashboard','ড্যাশবোর্ড') : l('Sign in','লগইন')}</span></a>${button('/apply', apply, 'compact')}<button aria-label="Menu" class="onlyicon mobile" aria-expanded="false" aria-controls="mainnav">${icon('menu', 24)}</button></div></div></header>
  <main id="main">${bn && path !== '/' ? '<div class="locale-note"><div class="wrap">কিছু তথ্য ও ফর্মের ইংরেজি সংস্করণ দেখানো হচ্ছে।</div></div>' : ''}${p.body}</main>
  <footer><div class="wrap"><div class="footlinks"><div>${brand}<p>${l('AI education, applied research and career development for Bangladesh.', 'বাংলাদেশের জন্য এআই শিক্ষা, গবেষণা ও ক্যারিয়ার উন্নয়ন।')}</p><a href="/portals">${l("Member portals","সদস্য পোর্টাল")}</a><a href="mailto:${esc(cfg.email)}">${esc(cfg.email)}</a></div>
  ${[
@@ -259,7 +259,7 @@ export function frame(c, p) {
    )
    .join('')}
  <div><strong>${l('Stay informed', 'আপডেট নিন')}</strong><p>${l('Get new calls, events and research updates by email.', 'ইমেইলে নতুন ব্যাচ, ইভেন্ট ও গবেষণার খবর পান।')}</p>${link('/subscribe', l('Subscribe', 'নিবন্ধন করুন'))}</div></div>
- <div class="footbase"><span>© ${new Date().getFullYear()} AI4BD</span><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/student">Learning portal</a><a href="/preferences">Email preferences</a><a href="/dashboard">${user ? 'My dashboard' : 'Sign in'}</a></div></div></footer>`
+ <div class="footbase"><span>© ${new Date().getFullYear()} AI4BD</span><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/student">Learning portal</a><a href="/preferences">Email preferences</a><a href="${user?'/dashboard':'/login'}">${user ? 'My dashboard' : 'Sign in'}</a></div></div></footer>`
   const description = esc(
     p.summary ||
       p.title +

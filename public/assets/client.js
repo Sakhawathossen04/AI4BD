@@ -74,10 +74,31 @@
       first.elements.email.value = sessionStorage.getItem('pending-email') || ''
       sessionStorage.removeItem('pending-email')
     } catch {}
-    $('[data-resend]').onclick = () => {
+    $('[data-change-email]').onclick = () => {
       $('#verify').hidden = true
       first.hidden = false
+      $('.status', first).textContent = ''
       first.elements.email.focus()
+    }
+    $('[data-resend]').onclick = async (e) => {
+      if (first.dataset.busy) return
+      const status = $('#verify .status')
+      status.textContent = document.documentElement.lang === 'bn' ? 'কোড পাঠানো হচ্ছে…' : 'Sending a new code…'
+      e.currentTarget.disabled = true
+      $('[data-change-email]').disabled = true
+      const submit = $('#verify button[type="submit"]')
+      submit.disabled = true
+      try {
+        await post(first)
+        if ($('.status',first).classList.contains('error')) {
+          status.classList.add('error')
+          status.textContent = $('.status',first).textContent
+        }
+      } finally {
+        $('[data-resend]').disabled = false
+        $('[data-change-email]').disabled = false
+        submit.disabled = false
+      }
     }
   }
   function redirect(path) {
@@ -152,9 +173,11 @@
         f.reset()
         f.elements.email.value = body.email
         f.elements.challenge.value = result.challenge
+        status.textContent = ''
+        $('.status', f).classList.remove('error')
         $('.status', f).textContent = result.devCode
           ? 'Local verification code · ' + result.devCode
-          : 'Check your email and enter the most recent sign-in code.'
+          : document.documentElement.lang === 'bn' ? 'সর্বশেষ কোডটি ব্যবহার করুন।' : 'Use the latest code. Earlier codes no longer work.'
         verify.hidden = false
         form.hidden = true
         f.elements.code.focus()

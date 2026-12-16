@@ -93,3 +93,25 @@
 .lp-login h1 {font-size:clamp(40px,5vw,74px);line-height:1.08}
 .lp .status {white-space:pre-line}
 .notice-body { white-space:pre-wrap; overflow-wrap:anywhere }
+
+/* Account entry */
+.auth-section {background:linear-gradient(125deg,#fbfaf7,#f4f1eb);padding-block:clamp(42px,7vw,105px)}
+.auth-section .wrap {max-width:1170px}
+.auth-section .lp-login {align-items:start;gap:clamp(32px,5vw,78px)}
+.lp-login .panel {border-top:4px solid var(--red);box-shadow:0 14px 45px #4b302011}
+.lp-login .auth-hint,.lp-login [data-instructions] {font-size:16px;line-height:1.5;margin:8px 0 22px;overflow-wrap:anywhere}
+.lp-login .post .btn {width:100%;justify-content:space-between}
+.lp-login .auth-switch {border-top:1px solid var(--line);margin-top:24px}
+.lp-login .auth-options {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:18px 0 0}
+.lp-login .auth-options a,.lp-login .auth-options button {font-size:15px}
+.lp-login input[name=code] {letter-spacing:.3em;font-size:22px;font-variant-numeric:tabular-nums}
+.account-steps {list-style:none;counter-reset:step;padding:0;margin:30px 0 0}
+.account-steps li {display:flex;align-items:center;gap:15px;font-size:17px;padding:11px 0;counter-increment:step}
+.account-steps li:before {content:counter(step);flex:0 0 32px;line-height:32px;background:#f2e3e3;color:var(--red);border-radius:50%;text-align:center;font-size:15px;font-weight:650}
+@media(max-width:800px){
+  .lp-login .account-steps {display:none}
+  .lp-login .lp-choices {margin-top:18px;padding-top:16px}
+  .lp-login .lp-tabs {margin-bottom:4px}
+  .auth-section .lp-login {gap:22px}
+  .lp-login h1 {font-size:clamp(36px,8vw,52px)}
+}

@@ -67,21 +67,21 @@ function login(c) {
       signup ? '/student' : c.path === '/login'
         ? c.params.get('next') || '/dashboard'
         : c.path + c.query
-  const body =
-    form(
-      'code',
-      (signup ? hidden('intent','signup') + field('name',l('Full name','পুরো নাম'),'','text',true,'autocomplete="name" maxlength="110"') : '') +
-      field(
-        'email',
-        l('Email address', 'ইমেইল'),
-        '',
-        'email',
-        true,
-        'autocomplete="email" placeholder="name@example.com"',
-      ),
-      signup ? l('Send verification code','যাচাই কোড পাঠান') : l('Send sign-in code', 'কোড পাঠান'),
-    ) +
-    `<div id="verify" hidden><p data-instructions></p>${form('verify', hidden('email', '') + hidden('challenge', '') + field('code', digits+'-digit code', '', 'text', true, `autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{${digits}}" maxlength="${digits}"`) + hidden('next', target), 'Verify & continue')}<button type="button" class="textbutton" data-resend>Change email or resend</button></div>`
+  const codeForm = form('code',
+    (signup ? hidden('intent','signup') +
+      field('name',l('Full name','পুরো নাম'),'','text',true,'autocomplete="name" maxlength="110"') : '') +
+    field('email',l('Email address','ইমেইল'),'','email',true,
+      'autocomplete="email" placeholder="name@example.com" maxlength="254"'),
+    signup ? l('Send verification code','যাচাই কোড পাঠান') : l('Send sign-in code','লগইন কোড পাঠান'))
+  const verifyForm = form('verify',
+    hidden('email','') + hidden('challenge','') +
+    field('code', l(digits+'-digit code',digits+' অঙ্কের কোড'),'','text',true,
+      `autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{${digits}}" maxlength="${digits}"`) +
+    hidden('next',target),
+    signup ? l('Verify & create account','যাচাই করে অ্যাকাউন্ট খুলুন') : l('Verify & sign in','যাচাই করে লগইন করুন'))
+  const body = codeForm + `<div id="verify" hidden><p data-instructions></p>${verifyForm}
+    <div class="auth-options"><button type="button" class="textbutton" data-resend>${l('Resend code','নতুন কোড পাঠান')}</button>
+    <button type="button" class="textbutton" data-change-email>${l('Change email','ইমেইল পরিবর্তন')}</button></div></div>`
   const modes = Object.assign(Object.create(null),{
     student:[l('Student sign in','শিক্ষার্থী লগইন'),l('Resume lessons, submit a project or accept your course invitation.','পাঠ চালিয়ে যান, প্রকল্প জমা দিন অথবা আমন্ত্রণ গ্রহণ করুন।')],
     teaching:[l('Instructor sign in','শিক্ষক লগইন'),l('Prepare course materials, review written answers and follow your learners.','পাঠ সাজান, উত্তর মূল্যায়ন করুন এবং শিক্ষার্থীদের অগ্রগতি দেখুন।')],
@@ -91,8 +91,21 @@ function login(c) {
   const workspace = target.split(/[?#]/, 1)[0].split('/')[1]
   const demo = workspace==='teaching'?'instructor':modes[workspace]?workspace:'student'
   const [title,desc]=signup ? [l('Create a student account','শিক্ষার্থী অ্যাকাউন্ট খুলুন'),l('Verify your email to start learning. If you already have an account, the code signs you in.','ইমেইল যাচাই করে শুরু করুন। আগে অ্যাকাউন্ট খুলে থাকলে একই কোড দিয়ে লগইন হবে।')] : modes[workspace] || [l('Sign in','সাইন ইন'),l('Use your email to apply, resume a course or check a decision.','আবেদন, কোর্স ও সিদ্ধান্ত দেখতে ইমেইল দিয়ে প্রবেশ করুন।')]
-  return page(title,section('',`<div class="split formpage lp-login"><div>${kicker('AI4BD  /  Member portal')}<h1>${title}</h1><p>${desc}</p>${signup ? link('/login',l('Already registered? Sign in','লগইন করুন')):link('/signup',l('New student? Create an account','শিক্ষার্থী অ্যাকাউন্ট খুলুন'))}${entryChoices(c,'/'+workspace)}</div>
-    ${panel(l('Email verification','ইমেইল যাচাই'),(canSign?local()+body:notReady())+`<div class="buttons">${link('/demo/'+demo,l('Try a sample workspace','নমুনা পোর্টাল দেখুন'))}${link('/portals',l('All portals','সব পোর্টাল'))}</div>`)}</div>`))
+  const other = signup ? link('/login',l('Already registered? Sign in','অ্যাকাউন্ট আছে? লগইন করুন')) :
+    link('/signup',l('New student? Create an account','নতুন শিক্ষার্থী? অ্যাকাউন্ট খুলুন'))
+  const steps = signup ? `<ol class="account-steps"><li>${l('Enter your name and email.','নাম ও ইমেইল দিন।')}</li>
+      <li>${l('Enter the code from your inbox.','ইমেইলে পাওয়া কোড লিখুন।')}</li>
+      <li>${l('Open your personal learning dashboard.','আপনার কোর্স ড্যাশবোর্ড খুলুন।')}</li></ol>` : entryChoices(c,'/'+workspace)
+  const access = canSign ? local() + body : notReady()
+  return page(title,section('',`<div class="split formpage lp-login">
+    <div>${kicker('AI4BD  /  '+l('Member portal','সদস্য পোর্টাল'))}<h1>${title}</h1><p>${desc}</p>${steps}</div>
+    <div>${panel(l('Email verification','ইমেইল যাচাই'),
+      `<p class="auth-hint">${l('Use a one-time email code. No password required.','ইমেইলে পাঠানো একবারের কোড ব্যবহার করুন। পাসওয়ার্ড প্রয়োজন নেই।')}</p>${access}
+      <div class="auth-switch">${other}</div>`)}
+      <div class="auth-options">${link('/portals',l('All portals','সব পোর্টাল'))}
+        ${link('/demo/'+demo,l('Try a sample workspace','নমুনা পোর্টাল দেখুন'))}</div>
+    </div></div>`,'','auth-section'))
+
 }
 async function notifications(c) {
   const [rows, read] = await Promise.all([c.db.list('mail',c.user,100), c.db.list('readNotice',c.user)])
@@ -276,6 +289,7 @@ async function dashboard(c) {
     section(
       '',
       `<div class="line">${kicker(c.user)}${form('logout', '', 'Sign out', 'mini')}</div><h1>${c.l('My dashboard', 'আমার ড্যাশবোর্ড')}</h1>
+ ${profile.name ? '<p>'+esc(c.l('Welcome, ','স্বাগতম, ')+profile.name)+'</p>':''}
  <div class="buttons">${!['student','instructor'].includes(c.role) ? button('/admin', 'Staff workspace') : ''}${button('/apply', 'Applications', 'outline') + button('/preferences', 'Email preferences', 'outline')}</div>`,
     ) +
       await hubLinks(c) + section('',details('Account and devices',

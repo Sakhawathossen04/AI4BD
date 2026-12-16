@@ -81,6 +81,7 @@ async function courseCards(c,entries){
 }
 async function student(c){
   const {user,db,l}=c
+  const profile=await db.get('profile',hash(user))
   const all=await db.list('enrol',user),entries=all.filter(e=>!e.removed)
   const orgs=await db.list('company')
   const seats=(await db.list('seat')).filter(s=>s.email===user&&s.status==='Invited')
@@ -102,7 +103,7 @@ async function student(c){
     const left=k.capacity-(await courseMembers(db,k.id)).length
     return panel(r.title,escp(r.summary)+pill(left>0?left+' seats available':'Full')+
       details('Syllabus · '+r.lessons.length+' lessons',r.lessons.map(x=>escp(x.section+' · '+x.title)).join(''))+
-      (left>0?action('join',ids({cid:k.id})+field('name','Name on certificate')+
+      (left>0?action('join',ids({cid:k.id})+field('name','Name on certificate',profile?.name||'')+
         tick('consent','I agree to the course terms and storage of my progress.',false,true),'Enrol for free'):''))
   })
   const states=await Promise.all(entries.map(e=>progress(db,e)))

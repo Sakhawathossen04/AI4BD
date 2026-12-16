@@ -7,16 +7,17 @@ const roles = [
   ['business', 'Business', 'প্রতিষ্ঠান', '/business', 'partners', 'Allocate training seats, invite colleagues and monitor progress.', 'আসন বরাদ্দ, সহকর্মীদের আমন্ত্রণ ও অগ্রগতি পর্যবেক্ষণ।'],
   ['admin', 'Admin', 'অ্যাডমিন', '/admin', 'campus', 'Manage admissions, assign roles and approve certificates.', 'ভর্তি, দায়িত্ব বণ্টন ও সনদ অনুমোদন।'],
 ]
-export function portalCards({l}) {
+export function portalCards({l,user}) {
   return '<div class="workspaces">'+roles.map(([key,en,bn,url,img,copy,local])=>
-    `<article><div class="ws-image">${image(img)}</div><div class="ws-copy"><h3>${l(en,bn)}</h3><p>${l(copy,local)}</p><div>${link(url,l('Sign in','লগইন'))}<a class="ws-preview" href="/demo/${key}">${l('Try demo','ডেমো দেখুন')}</a></div></div></article>`
+    `<article><div class="ws-image">${image(img)}</div><div class="ws-copy"><h3>${l(en,bn)}</h3><p>${l(copy,local)}</p><div>${link(url,user?l('Open portal','পোর্টাল খুলুন'):l('Sign in','লগইন'))}<a class="ws-preview" href="/demo/${key}">${l('Try demo','ডেমো দেখুন')}</a></div></div></article>`
   ).join('')+'</div>'
 }
 export function portalIndex(c) {
   const {l}=c
   return page('AI4BD portals', intro('AI4BD  /  Portals',l('Choose your workspace','আপনার পোর্টাল বেছে নিন'),
-    l('New to AI4BD? Create your student account with an email code. Teaching, business and admin access require an invitation or an assigned role.', 'ইমেইল কোড দিয়ে শিক্ষার্থী অ্যাকাউন্ট খুলুন। অন্য পোর্টালের জন্য আমন্ত্রণ বা অনুমোদন প্রয়োজন।'),
-    button('/signup',l('Create an account','অ্যাকাউন্ট খুলুন'))+button('/dashboard',l('My dashboard','ড্যাশবোর্ড'),'outline'))+
+    c.user?l('Choose a workspace linked to your verified email.','যাচাই করা ইমেইলের সাথে যুক্ত পোর্টাল খুলুন।'):l('New to AI4BD? Create your student account with an email code. Teaching, business and admin access require an invitation or an assigned role.', 'ইমেইল কোড দিয়ে শিক্ষার্থী অ্যাকাউন্ট খুলুন। অন্য পোর্টালের জন্য আমন্ত্রণ বা অনুমোদন প্রয়োজন।'),
+    c.user ? button('/dashboard',l('My dashboard','ড্যাশবোর্ড'))+button('/notifications',l('Notifications','বার্তা'),'outline') :
+      button('/login',l('Sign in','লগইন'))+button('/signup',l('Create an account','অ্যাকাউন্ট খুলুন'),'outline'))+
     section(l('Member portals','সদস্য পোর্টাল'),portalCards(c),link('/demo/business',l('Start the guided demo','ডেমো শুরু করুন'))))
 }
 
