@@ -1,7 +1,7 @@
 import {returnPath,withReturn} from './return-path.mjs'
 import {active,progress,ready} from './learning.mjs'
-import {memberFields,verifyBlock,profilePage,security} from './account-ui.mjs'
-import { cfg, canSign, canMail, neonLogin, practice, hash, check } from './db.mjs'
+import {memberFields,passwordFields,profilePage,security} from './account-ui.mjs'
+import { cfg, canSign, hash, check } from './db.mjs'
 import {
   locate,
   labels,
@@ -46,13 +46,6 @@ const notReady = () =>
       ' for assistance.',
     'mail',
   )
-const local = () =>
-  practice && !canMail
-    ? note(
-        'Local practice mode. Use a test email only. Your sign-in code will appear here.',
-        'lock-keyhole',
-      )
-    : ''
 const compact = (tag, title, desc, body) =>
   page(
     title,
@@ -66,22 +59,18 @@ function login(c) {
   const signup = c.path === '/signup'
   const {l}=c
   const params=new URLSearchParams(c.params)
-  const password=!signup && params.get('method')==='password'
   params.delete('method')
   params.delete('updated')
   const query=params.size?'?'+params:''
   const target=returnPath(signup||c.path==='/login'?params.get('next'):c.path+query)
-  const methodLink=method=>c.path+query+(method==='password'?(query?'&':'?')+'method=password':'')
-  const methods=signup?'':`<div class="auth-methods">
-    <a href="${esc(methodLink('code'))}" ${!password?'aria-current="page"':''}>${l('Email code','ইমেইল কোড')}</a>
-    <a href="${esc(methodLink('password'))}" ${password?'aria-current="page"':''}>${l('Password','পাসওয়ার্ড')}</a></div>`
-  const codeForm=form(password?'password':'code',
-    signup?hidden('intent','signup')+memberFields(c)+'<small>'+l('Read how we use your details in our','তথ্য ব্যবহারের নিয়ম')+' <a href="/privacy">Privacy notice</a>.</small>':
-    field('email',l('Email address','ইমেইল'),'','email',true,'autocomplete="username" placeholder="name@example.com" maxlength="254"')+
-    (password?field('password',l('Password','পাসওয়ার্ড'),'','password',true,'autocomplete="current-password" maxlength="256"')+hidden('next',target):''),
-    signup?l('Send verification code','যাচাই কোড পাঠান'):password?l('Sign in','লগইন করুন'):l('Send sign-in code','লগইন কোড পাঠান'))
-  const body=codeForm+verifyBlock(c,target,signup?l('Verify & create account','যাচাই করে অ্যাকাউন্ট খুলুন'):l('Verify & sign in','যাচাই করে লগইন করুন'))+
-    (password?link(withReturn('/forgot-password',target),l('Forgot password?','পাসওয়ার্ড ভুলে গেছেন?')):'')
+  const body=signup?form('register',memberFields(c,{},true)+passwordFields(c,true)+hidden('next',target)+
+    '<small>'+l('How we use your information','তথ্য ব্যবহারের নিয়ম')+' · '+link('/privacy',l('Privacy notice','গোপনীয়তা'))+'</small>',
+    l('Create account','অ্যাকাউন্ট খুলুন')):
+    form('password',field('identifier',l('Email or username','ইমেইল অথবা ইউজারনেম'),'','text',true,
+      'autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254"')+
+      field('password',l('Password','পাসওয়ার্ড'),'','password',true,'autocomplete="current-password" maxlength="256"')+
+      hidden('next',target),l('Sign in','লগইন করুন'))+
+      link(withReturn('/forgot-password',target),l('Forgot password?','পাসওয়ার্ড ভুলে গেছেন?'))
   const modes = Object.assign(Object.create(null),{
     student:[l('Student sign in','শিক্ষার্থী লগইন'),l('Resume lessons, submit a project or accept your course invitation.','পাঠ চালিয়ে যান, প্রকল্প জমা দিন অথবা আমন্ত্রণ গ্রহণ করুন।')],
     teaching:[l('Instructor sign in','শিক্ষক লগইন'),l('Prepare course materials, review written answers and follow your learners.','পাঠ সাজান, উত্তর মূল্যায়ন করুন এবং শিক্ষার্থীদের অগ্রগতি দেখুন।')],
@@ -90,25 +79,19 @@ function login(c) {
   })
   const workspace = target.split(/[?#]/, 1)[0].split('/')[1]
   const demo = workspace==='teaching'?'instructor':modes[workspace]?workspace:'student'
-  const [title,desc]=signup ? [l('Create a student account','শিক্ষার্থী অ্যাকাউন্ট খুলুন'),l('Create one profile for courses, applications and certificates. Existing members can sign in below.','কোর্স, আবেদন ও সনদের জন্য একটি প্রোফাইল খুলুন। আগে থেকেই অ্যাকাউন্ট থাকলে নিচে লগইন করুন।')] : modes[workspace] || [l('Sign in','সাইন ইন'),l('Use your email to apply, resume a course or check a decision.','আবেদন, কোর্স ও সিদ্ধান্ত দেখতে ইমেইল দিয়ে প্রবেশ করুন।')]
-  const other = signup ? link(withReturn('/login',target),l('Already registered? Sign in','অ্যাকাউন্ট আছে? লগইন করুন')) :
-    link(withReturn('/signup',target),l('New student? Create an account','নতুন শিক্ষার্থী? অ্যাকাউন্ট খুলুন'))
-  const steps = signup ? `<ol class="account-steps"><li>${l('Tell us about yourself.','আপনার পরিচয় দিন।')}</li>
-      <li>${l('Enter the code from your inbox.','ইমেইলে পাওয়া কোড লিখুন।')}</li>
-      <li>${l('Set an optional password in Security.','নিরাপত্তা পেজে চাইলে পাসওয়ার্ড দিন।')}</li></ol>` : entryChoices(c,'/'+workspace,password)
-  const access = canSign ? local() + body : notReady()
+  const [title,desc]=signup ? [l('Create your account','অ্যাকাউন্ট খুলুন'),l('Use one account for courses, applications and certificates.','কোর্স, আবেদন ও সনদের জন্য একটি অ্যাকাউন্ট খুলুন।')] :
+    modes[workspace]||[l('Sign in','লগইন করুন'),l('Continue to your dashboard, applications and courses.','আপনার ড্যাশবোর্ড, আবেদন ও কোর্সে ফিরুন।')]
+  const other=signup?link(withReturn('/login',target),l('Already registered? Sign in','অ্যাকাউন্ট আছে? লগইন করুন')):
+    link(withReturn('/signup',target),l('Create an account','নতুন অ্যাকাউন্ট খুলুন'))
+  const intro=signup?'<p class="auth-hint">'+l('Use your email or choose an optional username for future sign-ins.','পরে ইমেইল বা চাইলে ইউজারনেম দিয়ে লগইন করতে পারবেন।')+'</p>':entryChoices(c,'/'+workspace)
   return page(title,section('',`<div class="split formpage lp-login">
-    <div>${kicker('AI4BD  /  '+l('Member portal','সদস্য পোর্টাল'))}<h1>${title}</h1><p>${desc}</p>${steps}</div>
-    <div>${panel(signup?l('Your details','আপনার তথ্য'):password?l('Password sign in','পাসওয়ার্ড লগইন'):l('Email verification','ইমেইল যাচাই'),
-      methods+(c.params.get('updated')==='1'?note('Password saved. Sign in again.'): '')+
-      `<p class="auth-hint">${signup?l('We will verify your email before saving your profile.','প্রোফাইল সংরক্ষণের আগে ইমেইল যাচাই হবে।'):password?
-        l('Use the password you set in Security.','নিরাপত্তা পেজে সেট করা পাসওয়ার্ড দিন।'):
-        l('Use a one-time code. If two-step verification is on, choose Password first.','দুই ধাপ চালু থাকলে আগে পাসওয়ার্ড বেছে নিন।')}</p>${access}
-      <div class="auth-switch">${other}</div>`)}
+    <div>${kicker('AI4BD / '+l('Member portal','সদস্য পোর্টাল'))}<h1>${title}</h1><p>${desc}</p>${intro}</div>
+    <div>${panel(signup?l('Your details','আপনার তথ্য'):l('Account access','অ্যাকাউন্টে প্রবেশ'),
+      (!signup&&c.params.get('updated')==='1'?note(l('Password saved. Sign in again.','পাসওয়ার্ড সেভ হয়েছে। আবার লগইন করুন।')):'')+
+      (canSign?body:notReady())+`<div class="auth-switch">${other}</div>`)}
       <div class="auth-options">${link('/portals',l('All portals','সব পোর্টাল'))}
         ${link('/demo/'+demo,l('Try a sample workspace','নমুনা পোর্টাল দেখুন'))}</div>
     </div></div>`,'',signup?'auth-section registration':'auth-section'))
-
 }
 async function notifications(c) {
   const [rows, read] = await Promise.all([c.db.list('mail',c.user,100), c.db.list('readNotice',c.user)])
@@ -135,7 +118,7 @@ function newsletter(c, sub) {
     ? sub?.active
       ? 'Update your interests or unsubscribe at any time.'
       : 'Confirm the topics you want to receive.'
-    : 'Choose an area of interest. A verified email is required to activate a subscription.'
+    : 'Choose an area of interest. Sign in to confirm your preferences.'
   const content =
     form(
       'subscribe',
@@ -152,7 +135,7 @@ function newsletter(c, sub) {
           false,
           true,
         ),
-      c.user ? 'Confirm preferences' : 'Continue to verification',
+      c.user ? 'Confirm preferences' : 'Continue to sign in',
     ) +
     (sub?.active || pending
       ? form('unsubscribe', '', 'Remove subscription', 'secondary-form')
@@ -201,7 +184,7 @@ function wizard(c, cohort, old) {
           true,
           'maxlength="180"',
         ) +
-        field('email', 'Verified email', c.user, 'email', true, 'readonly'),
+        field('email', 'Account email', c.user, 'email', true, 'readonly'),
     ],
     [
       l('Skills & experience', 'দক্ষতা ও অভিজ্ঞতা'),
@@ -309,7 +292,7 @@ async function dashboard(c) {
     <div class="lp-stats overview">${stats.map(([label,count])=>'<div><b>'+count+'</b><span>'+label+'</span></div>').join('')}</div>
     ${resume}
     ${invited?link('/student',invited+' invitation(s) awaiting your reply'):''}
-    ${!credential?'<p class="hint-line">'+c.l('Prefer signing in with a password? Set one under Security.','পাসওয়ার্ড দিয়ে লগইন করতে চাইলে নিরাপত্তা পেজে সেট করুন।')+'</p>':''}`
+    ${!credential?'<p class="hint-line">'+c.l('Set your sign-in password under Security.','নিরাপত্তা পেজে আপনার পাসওয়ার্ড সেট করুন।')+'</p>':''}`
     ) + section(
         'Applications',
         apps.length

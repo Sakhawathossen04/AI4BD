@@ -31,12 +31,12 @@ const days=(value=0,max=3650)=>field('days','Access days'+(max===3650?' · 0 for
 const quantity=()=>field('capacity','Seats',25,'number',true,'min="1" max="10000"')
 const list=async (rows,fn)=>(await Promise.all(rows.map(fn))).join('')
 const status=(s,e)=>e.removed?'Removed':!active(e)?'Expired':s.certificate?.valid?'Certified':ready(s)?'Ready for approval':'In progress'
-export function entryChoices(c,target,password=false){
+export function entryChoices(c,target){
   const l=c.l
   return `<div class="lp-choices"><strong>${l('Choose your workspace','পোর্টাল বেছে নিন')}</strong>${tabs([
     ['/student',l('Student','শিক্ষার্থী'),'/student'],['/teaching',l('Instructor','শিক্ষক'),'/teaching'],
     ['/business',l('Business customer','প্রতিষ্ঠান'),'/business'],['/admin',l('Admin','অ্যাডমিন'),'/admin']
-  ].map(([p,title,key])=>[p+(password?'?method=password':''),title,key]),target)}<small>${l('Use your registered email. Staff and team access must be assigned by AI4BD.','নিবন্ধিত ইমেইল ব্যবহার করুন। দায়িত্ব অনুযায়ী প্রবেশাধিকার দেওয়া হয়।')}</small></div>`
+  ],target)}<small>${l('Use your email or username. Staff and team access must be assigned by AI4BD.','ইমেইল বা ইউজারনেম ব্যবহার করুন। দায়িত্ব অনুযায়ী প্রবেশাধিকার দেওয়া হয়।')}</small></div>`
 }
 function layout(c,label,heading,description,body,variant=''){
   return page(heading,`<div class="lp lp-page ${variant}"><div class="wrap">

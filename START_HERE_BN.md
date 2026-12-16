@@ -27,7 +27,7 @@ npm run dev
 | ধাপ | কোথায় যাবেন | কী করবেন |
 |---|---|---|
 | ১ | [AI4BD Research Lab](http://localhost:3000/research) | Research Internship → View intakes → Start application খুলুন। |
-| ২ | শিক্ষার্থীর উইন্ডো | `fellow@example.test` দিন। লোকাল পেজেই আট অঙ্কের কোড দেখাবে। সেটি লিখে প্রবেশ করুন। |
+| ২ | শিক্ষার্থীর উইন্ডো | `fellow@example.test` দিন। `npm run demo` চালালে লোকাল ডেমো পাসওয়ার্ড `Local demo account only` দিয়ে প্রবেশ করুন। |
 | ৩ | আবেদন | প্রথম ধাপে Save draft চাপুন। [Dashboard](http://localhost:3000/dashboard) থেকে Resume draft করে বাকি ধাপগুলো পূরণ করুন। একই ট্র্যাক দুইবার নেবেন না। শেষ ধাপে তথ্য যাচাই ও সম্মতি দিয়ে Submit application চাপুন। |
 | ৪ | [Admin](http://localhost:3000/admin) | অন্য উইন্ডোয় `admin@example.test` দিয়ে লগইন করুন। Applications থেকে নতুন রেকর্ড খুলুন। প্রয়োজনে রিভিউ দিন। Publish status-এ Offer received এবং সঠিক ট্র্যাক বেছে Publish decision চাপুন। |
 | ৫ | শিক্ষার্থীর Dashboard | রিফ্রেশ করে Accept offer চাপুন। Project workspace থেকে Proposal বাছুন। সংক্ষিপ্ত লেখা ও অনুমতিসহ শেয়ার করা HTTPS লিংক দিয়ে Submit for review করুন। |

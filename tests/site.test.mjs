@@ -65,14 +65,15 @@ const post = async (body, cookie = '', code = 200, origin = base) => {
   }
 }
 async function login(email) {
-  const { challenge, devCode } = await post({ action: 'code', email })
-  assert.match(devCode, /^\d{8}$/)
-  const req = { action: 'verify', email, challenge, code: devCode }
-  await post({ ...req, code: '00000000' }, '', 401)
-  const result = await post(req)
-  assert.equal(result.cookie, undefined)
-  assert.ok(result.sid)
-  await post(req, '', 401)
+  const {write,hash}=await import('../src/db.mjs')
+  const password='Local fixture for '+email
+  await write(async db=>{
+    if(!await db.get('account',hash(email)))await db.set('account',hash(email),{verifiedAt:Date.now()},email)
+  })
+  const challenge=await post({action:'code',email,intent:'recovery'})
+  await post({action:'verify',email,challenge:challenge.challenge,code:challenge.devCode,newPassword:password,confirmPassword:password})
+  const result=await post({action:'password',identifier:email,password})
+  assert.ok(result.sid&&!result.challenge)
   return result.sid
 }
 let admin, student, other
@@ -469,30 +470,8 @@ test('All staff areas render and sessions can be revoked', async () => {
   ])
     assert.match(await get('/admin?tab=' + tab, admin), /Staff workspace/)
   await post({ action: 'logout' }, student)
-  assert.match(await get('/dashboard', student), /Email verification/)
+  assert.match(await get('/dashboard', student), /Account access/)
 })
-test('Verified signup creates one private profile and resend replaces the old challenge',async()=>{
-  const email='new-member@example.test', db=(await database()).read
-  const page=await get('/signup')
-  assert.match(page,/name="intent" value="signup"/)
-  assert.match(page,/autocomplete="name"/)
-  const request = {action:'code',intent:'signup',email,name:'New Fellow',phone:'+880 1712345678',country:'Bangladesh',occupation:'Student',institution:'Example University',interest:'AI Product',role:'admin'}
-  const old = await post(request)
-  const fresh = await post(request)
-  const verify = ({challenge,devCode}) => ({action:'verify',email,challenge,code:devCode})
-  assert.equal(await db.get('account',hash(email)),null)
-  await post(verify(old),'',401)
-  const {sid} = await post(verify(fresh))
-  assert.ok((await db.get('account',hash(email))).verifiedAt)
-  assert.equal((await db.get('profile',hash(email))).name,'New Fellow')
-  await get('/admin',sid,403)
-  const second = await post(verify(await post({...request,name:'Overwritten'})))
-  assert.equal((await db.get('profile',hash(email))).name,'New Fellow')
-  assert.match(await get('/account/security',sid),/Active sessions: 2/)
-  await post({action:'logoutAll'},second.sid)
-  for (const s of [sid,second.sid]) assert.match(await get('/student',s),/Student sign in/)
-})
-
 test('A member can read only their own in-app notifications, independent of delivery',async()=>{
   const {write,notify}=await import('../src/db.mjs')
   const email='notice@example.test'
@@ -510,123 +489,6 @@ test('A member can read only their own in-app notifications, independent of deli
   assert.doesNotMatch(await get('/notifications',sid),/Mark as read/)
   assert.equal((await (await database()).read.get('mail',mid)).state,'pending')
 })
-test('Account navigation separates sign-in, new registration and authenticated dashboards',async()=>{
-  const guest=await get('/portals')
-  assert.match(guest,/href="\/login"/)
-  assert.match(guest,/href="\/signup"/)
-  const registration=await get('/signup')
-  assert.match(registration,/Verify &amp; create account/)
-  assert.doesNotMatch(registration,/Choose your workspace/)
-  for (const url of ['/login','/admin','/business','/student','/teaching','/dashboard']){
-    const html=await get(url)
-    assert.match(html,/data-action="code"/)
-    assert.match(html,/data-action="verify"/)
-    assert.match(html,/data-resend/)
-    assert.match(html,/data-change-email/)
-    assert.match(html,/Verify &amp; sign in/)
-  }
-  const cookie=await login('navigation@example.test')
-  const home=await get('/',cookie)
-  assert.match(home,/class="onlyicon account" aria-label="My dashboard" href="\/dashboard"/)
-  assert.doesNotMatch(await get('/portals',cookie),/Create an account/)
-  assert.match(await get('/signup',cookie),/My dashboard/)
-  assert.match(await get('/bn/login'),/লগইন কোড পাঠান/)
-})
-
-test('Verified profile validation, password setup, second step and recovery', async()=>{
-  const email='auth-methods@example.test', db=(await database()).read
-  const signup={action:'code',intent:'signup',email,name:'Example Member',phone:'+880 1712345678',country:'Bangladesh',occupation:'Student',institution:'Example College',interest:'AI Product'}
-  await post({...signup,institution:''},'',400)
-  await post({...signup,phone:'017'},'',400)
-  const answer=({challenge,devCode})=>({action:'verify',email,challenge,code:devCode})
-  const {sid}=await post(answer(await post(signup)))
-  assert.match(await get('/account/profile',sid),/Example College/)
-  assert.match(await get('/account/security',sid),/Set a password/)
-  assert.doesNotMatch(await get('/dashboard',sid),/href="\/admin"/)
-  await post({...signup,action:'details',occupation:'Educator',institution:''},sid)
-  await get('/admin',sid,403)
-  assert.equal((await db.get('contact',hash(email))).phone,'+8801712345678')
-  const set=answer(await post({action:'code',intent:'security',email},sid))
-  const password='local testing long passphrase'
-  const change={...set,step:'yes',newPassword:password,confirmPassword:password}
-  await post(change,'',401)
-  await post({...change,confirmPassword:'mismatch'},sid,400)
-  assert.ok((await post(change,sid)).reauth)
-  assert.doesNotMatch(JSON.stringify(await db.get('credential',hash(email))),/passphrase/)
-  assert.match(await get('/student',sid),/Student sign in/)
-  const pwd={action:'password',email,password}
-  await post({...pwd,password:'incorrect'},'',401)
-  await post({action:'code',email},'',403)
-  const otp=await post(pwd)
-  assert.ok(otp.challenge && !otp.sid)
-  const second=await post(answer(otp))
-  await post(answer(otp),'',401)
-  assert.match(await get('/dashboard',second.sid),/My dashboard/)
-  const reset=answer(await post({action:'code',intent:'recovery',email}))
-  const fresh=password+' new'
-  const result=await post({...reset,newPassword:fresh,confirmPassword:fresh,next:'/student'})
-  assert.equal(result.path,'/login?method=password&updated=1&next=%2Fstudent')
-  await post(pwd,'',401)
-  assert.match(await get('/student',second.sid),/Student sign in/)
-  assert.ok((await post({...pwd,password:fresh})).challenge)
-})
-test('Password-only option and destination-specific sign-in forms',async()=>{
-  const email='single-step@example.test',sid=await login(email)
-  const {challenge,devCode}=await post({action:'code',email,intent:'security'},sid)
-  const password='unique test fixture for single step'
-  await post({action:'verify',email,challenge,code:devCode,newPassword:password,confirmPassword:password},sid)
-  const next=await post({action:'password',email,password,next:'/student'})
-  assert.equal(next.path,'/student')
-  assert.ok(next.sid && !next.challenge)
-  assert.match(await get('/account/security',next.sid),/Password or email code/)
-  for(const dest of ['/student','/teaching','/business','/admin']){
-    const html=await get(dest+'?method=password')
-    assert.ok(html.includes('name="next" value="'+dest+'"'))
-    assert.match(html,/autocomplete="current-password"/)
-  }
-})
-test('Direct first sign-in is limited to profile completion, samples stay outside reviews',async()=>{
-  const email='pending-person@example.test',db=(await database()).read
-  const secret='c'.repeat(64),sid='ai4bd='+secret
-  const {write}=await import('../src/db.mjs')
-  await write(async tx=>{
-    await tx.set('session',hash(secret),{onboarding:true,next:'/events/demo',expires:Date.now()+300000},email)
-    await tx.set('sample_case','EX-01',{name:'Asha Example',programme:'AI Product',status:'submitted'},'sample')
-  })
-  assert.match(await get('/dashboard',sid),/Complete your profile/)
-  await post({action:'lms.join'},sid,403)
-  const completed=await post({action:'details',name:'Member Example',phone:'+880 1712345678',country:'Bangladesh',occupation:'Professional',interest:'Other'},sid)
-  assert.equal(completed.path,'/events/demo')
-  assert.ok(await db.get('account',hash(email)))
-  assert.match(await get('/dashboard',sid),/My dashboard/)
-  assert.doesNotMatch(await get('/dashboard',sid),/Asha Example/)
-  const staff=await login('admin@example.test')
-  const html=await get('/admin?tab=reviews&status=missing',staff)
-  assert.match(html,/0 accessible records/)
-  assert.match(html,/EX-01 · Asha Example/)
-  assert.match(html,/href="\/admin\/learning"/)
-})
-
-test('Registration and password recovery retain the requested workspace and tab',async()=>{
-  const route='/teaching/example?tab=people'
-  const html=await get(route+'&method=password')
-  assert.ok(html.includes('href="/business?method=password"'))
-  assert.ok(html.includes('href="/teaching/example?tab=people"'))
-  const query='?next='+encodeURIComponent(route)
-  for(const page of ['/signup','/forgot-password']){
-    assert.ok(html.includes('href="'+page+query+'"'))
-    const form=await get(page+query)
-    assert.ok(form.includes('name="next" value="'+route+'"'))
-  }
-  const email='new-registration-flow@example.test'
-  const otp=await post({action:'code',intent:'signup',email,name:'Example',phone:'+8801712345678',country:'Bangladesh',occupation:'Researcher',interest:'AI Product'})
-  assert.ok(otp.lifetime>0&&otp.lifetime<=600000)
-  const next='/apply/demo-research-lab?track=research-internship'
-  const account=await post({action:'verify',email,challenge:otp.challenge,code:otp.devCode,next})
-  assert.equal(account.path,next)
-  assert.match(await get(account.path,account.sid),/Research/)
-  assert.match(await get('/admin',account.sid,403),/Return to my dashboard/)
-})
 test('Return routes stay inside AI4BD and preserve supported selection fields',async()=>{
   const {returnPath}=await import('../src/return-path.mjs')
   for(const value of ['https://other.example','//other.example','/\\other.example','/actions','/login','/signup','/student/../actions','/student/%2f%2fother.example'])
@@ -635,18 +497,148 @@ test('Return routes stay inside AI4BD and preserve supported selection fields',a
   assert.equal(returnPath('/student/course/item'),'/student/course/item')
 })
 
-test('Teaching access enforces a second step even when the member did not opt in',async()=>{
-  const email='instructor-check@example.test',sid=await login(email)
+
+const secret='Member fixture only for testing'
+const register=(email,more={})=>({action:'register',email,name:'New Fellow',phone:'+880 1712345678',
+  country:'Bangladesh',password:secret,confirmPassword:secret,...more})
+const signin=(identifier,password=secret)=>({action:'password',identifier,password})
+const recovery=email=>post({action:'code',intent:'recovery',email})
+const answer=(email,ch,password=secret)=>({action:'verify',email,code:ch.devCode,
+  challenge:ch.challenge,newPassword:password,confirmPassword:password})
+
+test('Only Forgot password exposes email-code controls in both locales',async()=>{
+  for(const prefix of ['','/bn']){
+    const page=await get(prefix+'/signup')
+    for(const key of ['name','email','phone','country','username','password','confirmPassword'])
+      assert.ok(page.includes('name="'+key+'"'),key)
+    assert.doesNotMatch(page,/name="occupation"|name="interest"|data-action="code"|data-action="verify"/)
+    for(const path of ['/login','/login?method=code','/teaching','/admin','/business','/student','/dashboard','/account/profile']){
+      const html=await get(prefix+path)
+      assert.match(html,/data-action="password"/)
+      assert.match(html,/name="identifier"/)
+      assert.match(html,/autocomplete="current-password"/)
+      assert.doesNotMatch(html,/data-action="code"|data-action="verify"|one-time-code/)
+      assert.match(html,/forgot-password/)
+    }
+    const forgot=await get(prefix+'/forgot-password')
+    assert.match(forgot,/data-action="code"/)
+    assert.match(forgot,/name="intent" value="recovery"/)
+    assert.match(forgot,/autocomplete="one-time-code"/)
+  }
+})
+test('Registration starts a student session without email codes and never trusts submitted roles',async()=>{
+  const email='fast-start@example.test',db=(await database()).read
+  for(const patch of [{phone:'123'},{name:''},{country:''},{password:'short',confirmPassword:'short'},{confirmPassword:'wrong'},{username:'Bad@name'}])
+    await post(register(email,patch),'',400)
+  const next='/apply/demo-research-lab?track=research-internship'
+  const acc=await post(register(email,{username:'Fellow.01',role:'admin',next}))
+  assert.ok(acc.sid&&!acc.challenge&&!acc.devCode)
+  assert.equal(acc.path,next)
+  assert.match(await get(next,acc.sid),/New Fellow/)
+  await get('/admin',acc.sid,403)
+  assert.equal((await db.get('contact',hash(email))).phone,'+8801712345678')
+  assert.ok(!(await db.get('account',hash(email))).verifiedAt)
+  assert.equal((await db.list('otp',email)).length,0)
+  const cred=await db.get('credential',hash(email))
+  assert.ok(cred.digest&&cred.salt&&!JSON.stringify(cred).includes(secret))
+  await post(register(email.toUpperCase(),{name:'Changed'}),'',409)
+  await post(register('other-fast@example.test',{username:'FELLOW.01'}),'',409)
+  assert.equal((await db.get('profile',hash(email))).name,'New Fellow')
+  const a=await post(signin(email.toUpperCase())),b=await post(signin('fELLow.01'))
+  assert.ok(a.sid&&b.sid&&!b.challenge)
+  assert.match(await get('/account/security',b.sid),/Active sessions: 3/)
+  await post({action:'logoutAll'},a.sid)
+  assert.match(await get('/dashboard',b.sid),/data-action="password"/)
+})
+test('Username is optional, editable and unique, with no code on password changes',async()=>{
+  const email='name-change@example.test'
+  const {sid}=await post(register(email))
+  assert.match(await get('/dashboard',sid),/My dashboard/)
+  await post({action:'username',username:'member.one'},sid)
+  await post({action:'username',username:'new_name'},sid)
+  await post(signin('member.one'),'',401)
+  const session=await post(signin('NEW_NAME'))
+  const change={action:'changePassword',newPassword:secret+' one',confirmPassword:secret+' one'}
+  await post({...change,password:'wrong'},sid,401)
+  assert.ok((await post({...change,password:secret},sid)).reauth)
+  assert.match(await get('/student',session.sid),/Student sign in/)
+  await post(signin(email),'',401)
+  assert.ok((await post(signin('new_name',secret+' one'))).sid)
+  assert.deepEqual(await (await database()).read.list('otp',email),[])
+})
+test('Login and signup OTP APIs are retired. Recovery replaces prior codes, ends sessions and requires fresh sign-in',async()=>{
+  const email='reset-only@example.test'
+  const {sid}=await post(register(email,{username:'reset_only'}))
+  for(const intent of ['login','signup','security','second',''])await post({action:'code',intent,email},'',400)
+  const old=await recovery(email),ch=await recovery(email),password=secret+' updated'
+  await post(answer(email,old),'',401)
+  await post({...answer(email,ch),code:'00000000'},'',401)
+  const reset={...answer(email,ch,password),next:'/student'}
+  const result=await post(reset)
+  assert.equal(result.path,'/login?updated=1&next=%2Fstudent')
+  assert.equal(result.sid,'ai4bd=')
+  await post(reset,'',401)
+  await post(signin(email),'',401)
+  assert.match(await get('/student',sid),/Student sign in/)
+  const entry=await post({...signin('reset_only',password),next:'/student'})
+  assert.equal(entry.path,'/student')
+  assert.ok(entry.sid&&!entry.challenge)
+  const missing=await recovery('not-a-member@example.test')
+  assert.ok(missing.challenge&&!missing.devCode)
+  assert.equal(await (await database()).read.get('otp',missing.challenge),null)
+})
+test('Existing password hashes work without the retired second step, including staff',async()=>{
+  const email='legacy-tutor@example.test',key=hash(email)
+  await login(email)
   const {write}=await import('../src/db.mjs')
-  await write(db=>db.set('role',email,{role:'instructor'}))
-  const {challenge,devCode}=await post({action:'code',intent:'security',email},sid)
-  const password='example only for a teaching role'
-  await post({action:'verify',email,challenge,code:devCode,newPassword:password,confirmPassword:password},sid)
-  await post({action:'code',email},'',403)
-  const step=await post({action:'password',email,password,next:'/teaching'})
-  assert.ok(step.challenge&&!step.sid)
-  const result=await post({action:'verify',email,challenge:step.challenge,code:step.devCode,next:'/teaching'})
-  assert.equal(result.path,'/teaching')
+  await write(async db=>{
+    await db.set('role',email,{role:'instructor'})
+    await db.set('credential',key,{...await db.get('credential',key),step:true},email)
+  })
+  const result=await post({...signin(email,'Local fixture for '+email),next:'/teaching'})
+  assert.ok(result.sid&&!result.challenge)
   assert.match(await get(result.path,result.sid),/Teaching studio/)
   await get('/admin',result.sid,403)
+})
+test('Reserved roles and invitations cannot be claimed via open registration',async()=>{
+  const {write}=await import('../src/db.mjs')
+  const email='invited-manager@example.test'
+  await write(async db=>db.set('company','org-protected',{name:'Company'},email))
+  await post(register(email),'',409)
+  await post(register('admin@example.test'),'',409)
+  const ch=await recovery(email)
+  await post(answer(email,ch))
+  assert.ok((await post(signin(email))).sid)
+  const other='pending-admin@example.test'
+  const {sid}=await post(register(other))
+  await write(db=>db.set('role',other,{role:'director'}))
+  await post(signin(other),'',403)
+  assert.match(await get('/admin',sid),/Admin sign in/)
+  await post(answer(other,await recovery(other),secret+' claimed'))
+  const loginResult=await post(signin(other,secret+' claimed'))
+  assert.match(await get('/admin',loginResult.sid),/Staff workspace/)
+})
+test('Only current recovery challenges work. Attempts are limited and old sign-in challenges cannot be reused',async()=>{
+  const email='expired-codes@example.test'
+  await post(register(email))
+  const ch=await recovery(email)
+  for(let i=0;i<5;i++)await post({...answer(email,ch),code:'00000000'},'',401)
+  await post(answer(email,ch),'',401)
+  const fresh=await recovery(email),{write}=await import('../src/db.mjs')
+  await write(async db=>db.set('otp',fresh.challenge,{...await db.get('otp',fresh.challenge),purpose:'login'},email))
+  await post(answer(email,fresh),'',401)
+})
+test('Samples remain separate and registration preserves a selected destination',async()=>{
+  const {write}=await import('../src/db.mjs')
+  await write(db=>db.set('sample_case','EX-01',{name:'Asha Example',programme:'AI Product',status:'submitted'},'sample'))
+  const html=await get('/admin?tab=reviews&status=missing',admin)
+  assert.match(html,/0 accessible records/)
+  assert.match(html,/EX-01 · Asha Example/)
+  const route='/teaching/example?tab=people'
+  const guest=await get(route)
+  for(const path of ['/forgot-password','/signup']){
+    const href=path+'?next='+encodeURIComponent(route)
+    assert.ok(guest.includes('href="'+href+'"'))
+    assert.ok((await get(href)).includes('name="next" value="'+route+'"'))
+  }
 })

@@ -20,13 +20,10 @@ def prepare(page):
 
 def login(page, base, path, email):
     page.goto(base+path)
-    page.fill('form[data-action=code] input[name=email]',email)
-    page.click('form[data-action=code] button')
-    page.wait_for_selector('#verify:not([hidden]) .status')
-    otp = re.search('[0-9]{8}',page.locator('#verify .status').inner_text())[0]
-    page.fill('input[name=code]',otp)
-    page.click('form[data-action=verify] button')
-    page.wait_for_selector('form[data-action=verify]',state="detached")
+    page.fill('form[data-action=password] input[name=identifier]',email)
+    page.fill('form[data-action=password] input[name=password]','Local demo account only')
+    page.click('form[data-action=password] button[type=submit]')
+    page.wait_for_selector('form[data-action=password]',state="detached")
 
 def run(base):
     with sync_playwright() as p:
@@ -155,9 +152,10 @@ if __name__=='__main__':
         base='http://127.0.0.1:'+str(port)
         env=dict(os.environ,PORT=str(port),NODE_ENV='test',DATABASE_URL='',DB_FILE=str(Path(tmp)/'isolated.db'),
                  DEMO_DATA='true',ADMIN_EMAIL='admin@example.test',VERCEL='',AI4BD_HOSTED='',RESEND_API_KEY='',MAIL_FROM='')
-        server=subprocess.Popen(['node','scripts/serve.mjs'],cwd=ROOT,env=env)
+        env['AI4BD_DEMO_PASSWORD']=''
+        server=subprocess.Popen(['node','scripts/demo.mjs'],cwd=ROOT,env=env)
         try:
-            for attempt in range(50):
+            for attempt in range(180):
                 try:
                     with urlopen(base,timeout=2) as response:
                         assert response.status==200

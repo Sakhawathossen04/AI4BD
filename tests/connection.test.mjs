@@ -11,10 +11,11 @@ test('Setup accepts a matched Neon database path and rejects invalid configurati
     assert.equal(validConnection(pg,other),false)
   assert.equal(validConnection(pg.replace(':fake',''),auth),false)
 })
-test('Deployment checker requires a connected database and all six email forms',async()=>{
+test('Deployment checker requires a connected database and password forms and recovery-only codes',async()=>{
   const fake=(ready,skip='')=>async url=>url.endsWith('health/ready')
     ? Response.json({ok:ready,storage:ready?'connected':'missing',authentication:'configured'})
-    : new Response(url.endsWith(skip)&&skip?'Unavailable':'<form data-action="code"></form><form data-action="verify"></form>')
+    : new Response(url.endsWith(skip)&&skip?'Unavailable':url.endsWith('/forgot-password')?'<form data-action="code"></form><form data-action="verify"></form>':
+      '<form data-action="'+(url.endsWith('/signup')?'register':'password')+'"><input type="password"></form>')
   assert.equal(await checkSite(fake(true)),true)
   assert.equal(await checkSite(fake(false)),false)
   assert.equal(await checkSite(fake(true,'/admin')),false)

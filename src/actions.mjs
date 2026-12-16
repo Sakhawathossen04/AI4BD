@@ -28,7 +28,7 @@ import {
 } from './catalog.mjs'
 import { assist } from './assistant.mjs'
 import {returnPath} from './return-path.mjs'
-import { authenticate, memberDetails } from './identity.mjs'
+import { authenticate, memberDetails, updateUsername } from './identity.mjs'
 import { learningAction } from './learning-actions.mjs'
 import { admit, project, notice } from './learning.mjs'
 function mail(v) {
@@ -108,8 +108,8 @@ export async function perform(d, c) {
   const opt = (k, n) => val(k, n, false)
   const consent = () =>
     check(d.consent === 'yes', 'Confirm your consent before submitting.')
-  if (['code','verify','password'].includes(action))
-    return authenticate(d,c,mail(d.email),quota)
+  if (['register','password','changePassword','code','verify'].includes(action))
+    return authenticate(d,c,quota,mail)
   if (action==='assist.lesson'||action==='assist.draft')
     return assist(d,{user,val,quota})
   if (action === 'logoutAll') {
@@ -236,6 +236,7 @@ export async function perform(d, c) {
       await db.del('subscriber', hash(user))
       return go('/preferences')
     }
+    if (action === 'username')return updateUsername(db,user,d.username)
     if (action === 'details') {
       const {name,...contact} = memberDetails(d)
       let destination='/account/profile?saved=1'

@@ -132,7 +132,7 @@
 
 {
   const bn=document.documentElement.lang==='bn'
-  for(const form of document.querySelectorAll('form[data-action="verify"],form[data-action="password"]')){
+  for(const form of document.querySelectorAll('form[data-action="verify"],form[data-action="password"],form[data-action="register"],form[data-action="changePassword"]')){
     const inputs=[...form.querySelectorAll('input[type="password"]')]
     if(!inputs.length)continue
     const button=document.createElement('button')
@@ -147,12 +147,14 @@
     button.onclick=()=>reveal(inputs[0].type==='password')
     form.addEventListener('reset',()=>reveal(false))
     form.addEventListener('submit',()=>reveal(false))
-    inputs.at(-1).closest('label').after(button)
-    if(inputs.length===2){
-      const check=()=>inputs[1].setCustomValidity(inputs[1].value&&inputs[0].value!==inputs[1].value?
+    const label=inputs.at(-1).closest('label')
+    ;(label.closest('.fields')||label).after(button)
+    if(inputs.length>=2){
+      const [password,confirmation]=inputs.slice(-2)
+      const check=()=>confirmation.setCustomValidity(confirmation.value&&password.value!==confirmation.value?
         (bn?'পাসওয়ার্ড দুটো মিলছে না।':'Passwords do not match.'):'')
       inputs.forEach(input=>input.addEventListener('input',check))
-      form.addEventListener('reset',()=>inputs[1].setCustomValidity(''))
+      form.addEventListener('reset',()=>confirmation.setCustomValidity(''))
     }
   }
 }

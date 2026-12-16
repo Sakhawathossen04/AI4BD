@@ -52,7 +52,7 @@ test('Hosted endpoint disables practice intakes, local codes and preview indexin
   assert.match(html, /Next intake to be announced/)
   assert.doesNotMatch(html, /Practice intake|demo-research-lab/)
   const email = 'staff-hosted@example.test'
-  const request = await action({ action: 'code', email })
+  const request = await action({ action: 'code',intent:'recovery', email })
   const data = await request.json()
   assert.equal(data.devCode, undefined)
   if (!pg) {
@@ -65,34 +65,36 @@ test('Hosted endpoint disables practice intakes, local codes and preview indexin
   const verify = await action({
     action: 'verify',
     email,
-    challenge: data.challenge,
+    challenge: data.challenge, newPassword:'hosted test recovery pass',confirmPassword:'hosted test recovery pass',
     code,
   })
   assert.equal(verify.status, 200)
+  const login=await action({action:'password',identifier:email,password:'hosted test recovery pass'})
+  assert.equal(captured.length,1)
   assert.match(
-    verify.headers.get('set-cookie'),
+    login.headers.get('set-cookie'),
     /HttpOnly; SameSite=Lax; Max-Age=604800; Secure/,
   )
   const r2 = await nativeFetch(
     address + '/api/site?__route=admin&tab=content',
-    { headers: { cookie: verify.headers.get('set-cookie').split(';')[0] } },
+    { headers: { cookie: login.headers.get('set-cookie').split(';')[0] } },
   )
   assert.match(await r2.text(), /Create entry/)
 })
-test('Missing sender configuration blocks hosted authentication', () => {
+test('Missing sender configuration only disables recovery', () => {
   const r = spawnSync(
     process.execPath,
     [
       '--input-type=module',
       '-e',
-      "import {canSign,practice,cfg} from './src/db.mjs'; if(canSign||practice||cfg.demo)process.exit(1)",
+      "import {canSign,canRecover,practice,cfg} from './src/db.mjs'; if(!canSign||canRecover||practice||cfg.demo)process.exit(1)",
     ],
     {
       env: {
         ...env,
         AI4BD_HOSTED: '1',
         DATABASE_URL: 'postgres://test@127.0.0.1:5432/test',
-        MAIL_FROM: '',
+        NEON_AUTH_BASE_URL:'', MAIL_FROM: '',
         RESEND_API_KEY: '',
       },
     },

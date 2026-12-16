@@ -1,6 +1,6 @@
 # AI4BD লগইন ও ডেটাবেস
 
-প্রথমে [সার্ভারের অবস্থা](https://ai4bd.vercel.app/health/ready) দেখুন। `ok: true` হলে আবার সেটআপ চালাবেন না। এটি শুধু ডেটাবেস ও কনফিগারেশন পরীক্ষা করে। একটি আসল ইমেইলে কোড গ্রহণ করে লগইন করলে তবেই ইমেইল ডেলিভারি নিশ্চিত হবে।
+[সার্ভারের অবস্থা](https://ai4bd.vercel.app/health/ready) থেকে সংযোগ ও কনফিগারেশন দেখা যায়। ইমেইল ডেলিভারি আলাদাভাবে যাচাই করতে হয়।
 
 ## নিজের কম্পিউটারে চারটি পোর্টাল
 
@@ -13,7 +13,7 @@ Node.js 24 ইনস্টল করে ZIP খুলুন। Windows-এ `STAR
 | Business | /business | business@example.test |
 | Admin | /admin | admin@example.test |
 
-লোকাল ডেমোর কোড ফর্মেই দেখাবে। সার্ভার বন্ধ হলে এই ডেটা মুছে যায়। স্থায়ী লোকাল SQLite ডেটার জন্য `npm start` ব্যবহার করুন। শুধু নিজের কম্পিউটারে নমুনা তথ্য ব্যবহার করুন। এই ইমেইলগুলো দিয়ে লাইভ পোর্টালে প্রবেশ করা যায় না।
+শুধু লোকাল ডেমোর পাসওয়ার্ড `Local demo account only`। ডেমো বন্ধ হলে এই ডেটা মুছে যায়।
 
 ## লাইভ সাইটে একবারের সেটআপ
 
@@ -29,8 +29,8 @@ Node.js 24 ইনস্টল করে ZIP খুলুন। Windows-এ `STAR
 
 ## পোর্টাল পরীক্ষা
 
-- `npm run check:live` ডেটাবেসের সংযোগ ও ছয়টি লগইন বা সাইনআপ ফর্ম পরীক্ষা করে। কোনও ইমেইল পাঠায় না। `storage: missing` হলে ডেটাবেস URL ও তার deployment scope দেখুন। `storage: unavailable` হলে branch, SSL ও টেবিল তৈরির অনুমতি পরীক্ষা করুন।
-- [Sign up](https://ai4bd.vercel.app/signup) থেকে নিজের নাম ও ইমেইল দিয়ে নতুন কোড নিন। সর্বশেষ কোড দিয়ে প্রবেশ করুন। Dashboard থেকে Notifications এবং Account and devices পরীক্ষা করুন।
+- `npm run check:live` ডেটাবেস, সাইনআপ, লগইন ও পাসওয়ার্ড রিকভারির ফর্ম পরীক্ষা করে। ইমেইল পাঠায় না।
+- [Create account](https://ai4bd.vercel.app/signup) থেকে নাম, ফোন, দেশ, ইমেইল ও অন্তত ১৫ অক্ষরের পাসওয়ার্ড দিন। ইউজারনেম ঐচ্ছিক। ইমেইল বা ইউজারনেম এবং পাসওয়ার্ড দিয়ে লগইন করুন। শুধু [Forgot password](https://ai4bd.vercel.app/forgot-password) থেকে ইমেইলে কোড যায়। নতুন স্টাফ বা আমন্ত্রিত ইমেইল আগে নিশ্চিত না হলে প্রথমবার এই পথেই পাসওয়ার্ড সেট করুন।
 - [Admin](https://ai4bd.vercel.app/admin)-এ `ADMIN_EMAIL` দিয়ে যাচাই করুন। Access & mail থেকে Instructor-কে অনুমতি দিন। [Learning administration](https://ai4bd.vercel.app/admin/learning)-এ কোর্স তৈরি করে পাঠ যোগ করুন ও প্রকাশ করুন। Free enrolment কোর্সে শিক্ষার্থী সরাসরি ভর্তি হতে পারেন।
 - [Instructor](https://ai4bd.vercel.app/teaching)-এ সংশ্লিষ্ট ইমেইল দিয়ে পাঠ ও মূল্যায়ন দেখুন। Business invitations মোডের প্রকাশিত কোর্সে প্রতিষ্ঠান ও ম্যানেজারের ইমেইল যোগ করুন। [Business](https://ai4bd.vercel.app/business)-এ ম্যানেজার একটি অনুমোদিত পরীক্ষার ঠিকানায় আসন বরাদ্দ করতে পারবেন। [Student](https://ai4bd.vercel.app/student)-এ সেই ইমেইলের আমন্ত্রণ গ্রহণ করুন।
 - Neon Auth-এর কোড ৬ অঙ্কের। পাবলিক ব্যবহারের আগে নিজস্ব SMTP প্রেরক দিয়ে ডেলিভারি পরীক্ষা করুন। ঐচ্ছিক Resend পদ্ধতিতে `RESEND_API_KEY` ও `MAIL_FROM` একসঙ্গে সেট করলে ৮ অঙ্কের কোড এবং আলাদা আমন্ত্রণ ইমেইল চালু হয়। Resend ছাড়া আমন্ত্রণ ও অন্যান্য আপডেট পোর্টালের ভেতর পাওয়া যায়। 

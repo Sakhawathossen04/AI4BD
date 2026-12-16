@@ -7,11 +7,12 @@ import {
   HTTPError,
   flush,
   enabled,
-  canSign,
+  canSign,canRecover,
   canMail,
   practice,
   write,
 } from './db.mjs'
+import { requiresClaim } from './identity.mjs'
 import { catalog, roleFor, base } from './catalog.mjs'
 import { publicView, knownPaths } from './public.mjs'
 import { portal } from './portal.mjs'
@@ -199,6 +200,7 @@ export default async function handler(req, res) {
       return json(ok ? 200 : 503, {
         ok, storage: connected ? (practice ? 'local' : 'connected') : enabled ? 'unavailable' : 'missing',
         authentication: practice ? 'local' : canSign ? 'configured' : 'unavailable',
+        passwordRecovery:canRecover?'configured':'unavailable',
         emailNotifications: canMail ? 'configured' : 'in-app',
       })
     }
@@ -220,7 +222,8 @@ export default async function handler(req, res) {
       req.headers.cookie?.match(/(?:^|;\s*)ai4bd=([a-f0-9]{64})(?:;|$)/)?.[1] ||
       ''
     const acc = session && (await db.get('session', hash(session)))
-    const user = acc && acc.expires > Date.now() ? acc.owner : ''
+    let user = acc && acc.expires > Date.now() ? acc.owner : ''
+    if(user && acc.unverified && await requiresClaim(db,user))user=''
     const ip = String(
       (process.env.VERCEL && req.headers['x-forwarded-for']) ||
         req.socket?.remoteAddress ||

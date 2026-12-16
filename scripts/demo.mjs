@@ -68,5 +68,11 @@ await send(admin,'role',{role:'mentor',email:mentor})
 await send(admin,'assign',{id,email:mentor})
 await send(student,'milestone',{id,stage:'Data & permissions',summary:'Review a public dataset and document allowed uses.',url:'https://example.org/'})
 await act(admin,'settings',{cid:hash(cohort+'|'+track).slice(0,20),instructor:teacher,days:'0',revision:'1'})
+const localPassword=process.env.AI4BD_DEMO_PASSWORD||'Local demo account only'
+for(const email of [admin,student,teacher,manager,mentor,invite,'fellow@example.test']){
+  await db.set('account',hash(email),{verifiedAt:Date.now()},email)
+  const ch=await send('', 'code',{email,intent:'recovery'})
+  await send('', 'verify',{email,challenge:ch.challenge,code:ch.devCode,newPassword:localPassword,confirmPassword:localPassword})
+}
 console.log('Disposable local demo. Open /login. Test accounts:',admin,student,teacher,manager,mentor,invite)
 await import('./serve.mjs')

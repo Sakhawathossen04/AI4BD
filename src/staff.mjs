@@ -614,8 +614,8 @@ export async function staff(c) {
       audit = await db.list('audit', undefined, 100),
       subs = await db.list('subscriber')
     body =
-      details('Recently verified accounts',
-        accounts.map(a=>note(a.owner + ' · Last sign in ' + when(a.lastLogin || a.changed))).join('') || none()) +
+      details('Recent accounts',
+        accounts.map(a=>note(a.owner + (a.username?' · @'+a.username:'') + (a.verifiedAt?' · Email verified':' · Email unverified') + (a.lastLogin?' · Last sign in '+when(a.lastLogin):' · No sign-in yet'))).join('') || none()) +
       details(
         'Team permissions',
         form(

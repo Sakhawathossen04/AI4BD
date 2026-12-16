@@ -12,7 +12,7 @@ test('Hosted sample journey stays separate from live account access',async()=>{
   const post=(move,data={})=>fetch(base+'/actions',{method:'POST',headers:{'Content-Type':'application/json','x-ai4bd':'1',cookie},body:JSON.stringify({action:'tour',move,...data})})
   try{
     assert.match(await (await fetch(base+'/portals')).text(),/Create an account/)
-    assert.match(await (await fetch(base+'/signup')).text(),/Create a student account/)
+    assert.match(await (await fetch(base+'/signup')).text(),/Create your account/)
     assert.equal((await post('5')).status,409)
     const targets=['student','student','student','instructor','admin','student']
     for(let i=0;i<6;i++){

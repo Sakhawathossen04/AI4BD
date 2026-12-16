@@ -16,8 +16,7 @@ class Session:
         self.client=request.build_opener(request.HTTPCookieProcessor(http.cookiejar.CookieJar()), request.ProxyHandler({}))
         self.open(start)
         email=role+'@example.test'
-        auth=self.submit('code', email=email)
-        self.submit('verify',email=email,code=auth['devCode'],challenge=auth['challenge'])
+        self.submit('password',identifier=email,password='Local demo account only')
         self.open(start)
 
     def open(self,route):
@@ -78,16 +77,16 @@ def journey(base):
     admin.submit('lms.lesson',title='Practice',body='Try this example.')
     admin.submit('lms.publish')
     assert 'Example course' in participant.open('/student').page.text_content()
-    print('OK · local HTML, OTP, five roles, enrolment, quiz, grading, invitations, mentoring and publishing')
+    print('OK · local HTML, password sign-in, five roles, enrolment, quiz, grading, invitations, mentoring and publishing')
 
 if __name__=='__main__':
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0))
         port=sock.getsockname()[1]
     base='http://127.0.0.1:'+str(port)
-    server=subprocess.Popen(['node','scripts/demo.mjs'],cwd=ROOT,env=dict(os.environ,PORT=str(port),NODE_ENV='test'))
+    server=subprocess.Popen(['node','scripts/demo.mjs'],cwd=ROOT,env=dict(os.environ,AI4BD_DEMO_PASSWORD='',PORT=str(port),NODE_ENV='test'))
     try:
-        for _ in range(60):
+        for _ in range(180):
             try:
                 with socket.create_connection(('127.0.0.1',port),.2):break
             except OSError:time.sleep(.1)

@@ -105,7 +105,13 @@
     clock=setInterval(refresh,1000)
     refresh()
   }
-  const first = $('form[data-action="code"],form[data-action="password"]')
+  const signIn=$('form[data-action="password"]')
+  if(signIn)try{
+    const pending=sessionStorage.getItem('pending-email')
+    if(pending&&!signIn.elements.identifier.value)signIn.elements.identifier.value=pending
+    sessionStorage.removeItem('pending-email')
+  }catch{}
+  const first = $('form[data-action="code"]')
   if (first) {
     verificationStep(false)
     try {
@@ -209,7 +215,7 @@
           f = $('form', verify)
         const instructions = $('[data-instructions]',verify)
         if (instructions) instructions.textContent = (document.documentElement.lang === 'bn'
-          ? 'যাচাই কোডের জন্য এই ইমেইলটি দেখুন — ' : 'Check your inbox and spam folder for a code sent to ') + body.email
+          ? 'অ্যাকাউন্ট থাকলে রিসেট কোড পাবেন — ' : 'If this address is registered or invited, check the inbox and spam folder for ') + body.email
         if(form===first && !form.hidden) f.reset()
         else f.elements.code.value = ''
         f.elements.email.value = body.email

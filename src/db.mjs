@@ -43,7 +43,8 @@ function validHttps(address) {
   return u.protocol === 'https:' && !u.username && !u.password && !u.search && !u.hash
 }
 export const neonLogin = !practice && !canMail && validHttps(e.NEON_AUTH_BASE_URL) && validHttps(cfg.site)
-export const canSign = enabled && (practice || canMail || neonLogin)
+export const canSign = enabled
+export const canRecover = enabled && (practice || canMail || neonLogin)
 export const token = (n = 24) => randomBytes(n).toString('hex')
 export const hash = (v) => createHash('sha256').update(v).digest('hex')
 export const ref = (prefix) => prefix + '-' + token(6).toUpperCase()
@@ -93,6 +94,19 @@ function repository(run) {
           owner === undefined ? [kind] : [kind, owner],
         )
       ).map(unpack)
+    },
+    async assignedAddress(email) {
+      // A staff assignment, team or invitation belongs to the mailbox owner.
+      const prop=key=>cfg.url?`(body::jsonb ->> '${key}')`:`json_extract(body,'$.${key}')`
+      return !!(await run(`SELECT 1 FROM ai4bd_records WHERE
+        (kind='role' AND id=? AND ${prop('role')}<>'student') OR
+        (kind='company' AND owner=?) OR (kind='course' AND ${prop('instructor')}=?) OR
+        (kind='seat' AND ${prop('email')}=? AND ${prop('status')}='Invited') LIMIT 1`,
+        [email,email,email,email]))[0]
+    },
+    async hasMemberHistory(email) {
+      return !!(await run(`SELECT 1 FROM ai4bd_records WHERE owner=? AND kind IN
+        ('profile','application','contact','booking','ticket','enrol','mail','session') LIMIT 1`,[email]))[0]
     },
     async unreadCount(owner) {
       // Match the latest 100 items shown by /notifications. No message bodies in the rail.

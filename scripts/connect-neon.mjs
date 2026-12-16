@@ -64,7 +64,7 @@ async function setup(){
   if(!cli(['redeploy',origin,'--scope',scope]))
     throw Error('Redeploy the current production build in Vercel, then run npm run check:live.')
   if(!await checkSite()) throw Error('Readiness is incomplete. Confirm the production deployment and both variables.')
-  console.log('All sign-in forms available. Test a real OTP at '+origin+'/signup.')
+  console.log('All sign-in forms available. Recovery codes are available at '+origin+'/forgot-password.')
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   setup().catch(error=>{

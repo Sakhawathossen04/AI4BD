@@ -15,7 +15,7 @@ export function portalCards({l,user}) {
 export function portalIndex(c) {
   const {l}=c
   return page('AI4BD portals', intro('AI4BD  /  Portals',l('Choose your workspace','আপনার পোর্টাল বেছে নিন'),
-    c.user?l('Choose a workspace linked to your verified email.','যাচাই করা ইমেইলের সাথে যুক্ত পোর্টাল খুলুন।'):l('New to AI4BD? Create your student account with an email code. Teaching, business and admin access require an invitation or an assigned role.', 'ইমেইল কোড দিয়ে শিক্ষার্থী অ্যাকাউন্ট খুলুন। অন্য পোর্টালের জন্য আমন্ত্রণ বা অনুমোদন প্রয়োজন।'),
+    c.user?l('Choose your workspace.','আপনার পোর্টাল খুলুন।'):l('Create an account with a password. Teaching, business and admin access require an invitation or an assigned role.', 'পাসওয়ার্ড দিয়ে অ্যাকাউন্ট খুলুন। শিক্ষক, প্রতিষ্ঠান ও অ্যাডমিন পোর্টালে অনুমোদন প্রয়োজন।'),
     c.user ? button('/dashboard',l('My dashboard','ড্যাশবোর্ড'))+button('/notifications',l('Notifications','বার্তা'),'outline') :
       button('/login',l('Sign in','লগইন'))+button('/signup',l('Create an account','অ্যাকাউন্ট খুলুন'),'outline'))+
     section(l('Member portals','সদস্য পোর্টাল'),portalCards(c),link('/demo/business',l('Start the guided demo','ডেমো শুরু করুন'))))

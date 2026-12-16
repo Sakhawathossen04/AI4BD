@@ -1153,7 +1153,7 @@ export async function publicView(c) {
       ? [
           [
             'Information you provide',
-            'We store your email for sign-in. Your personal account includes your name, contact number, country, current status, institution if supplied and primary interest. Your phone is private and is not a verified sign-in method. Optional passwords are stored as salted hashes. Applications include profile information, choices, links, responses, status and review history. Project workspaces hold submitted links, summaries and feedback. We record booking, newsletter and enquiry details separately.',
+            'We store your email for sign-in. Your personal account includes your name, contact number, country, current status, institution if supplied and primary interest. Your phone is private and is not a verified sign-in method. We store a salted password hash and your optional username. Applications include profile information, choices, links, responses, status and review history. Project workspaces hold submitted links, summaries and feedback. We record booking, newsletter and enquiry details separately.',
           ],
           [
             'Access and use',
@@ -1173,7 +1173,7 @@ export async function publicView(c) {
           ],
           [
             'Retention and your choices',
-            'Sign-in codes expire after ten minutes. You can withdraw applications, cancel bookings and change email preferences. Applications and staff records remain until removed under the operator’s retention process. Contact us for access, correction or deletion.',
+            'Only password recovery uses an email code. It expires after five or ten minutes depending on the email service. You can withdraw applications, cancel bookings and change email preferences. Applications and staff records remain until removed under the operator’s retention process. Contact us for access, correction or deletion.',
           ],
         ]
       : [

@@ -64,14 +64,15 @@ const post = async (body, cookie = '', code = 200, origin = base) => {
   }
 }
 async function login(email) {
-  const { challenge, devCode } = await post({ action: 'code', email })
-  assert.match(devCode, /^\d{8}$/)
-  const req = { action: 'verify', email, challenge, code: devCode }
-  await post({ ...req, code: '00000000' }, '', 401)
-  const result = await post(req)
-  assert.equal(result.cookie, undefined)
-  assert.ok(result.sid)
-  await post(req, '', 401)
+  const {write,hash}=await import('../src/db.mjs')
+  const password='Local fixture for '+email
+  await write(async db=>{
+    if(!await db.get('account',hash(email)))await db.set('account',hash(email),{verifiedAt:Date.now()},email)
+  })
+  const challenge=await post({action:'code',email,intent:'recovery'})
+  await post({action:'verify',email,challenge:challenge.challenge,code:challenge.devCode,newPassword:password,confirmPassword:password})
+  const result=await post({action:'password',identifier:email,password})
+  assert.ok(result.sid&&!result.challenge)
   return result.sid
 }
 const [ops,teacher,boss,user,other]=await Promise.all(['ops-portal','teacher-x','manager-x','learner-x','unrelated-x'].map(name=>login(name+'@example.test')))
@@ -83,7 +84,7 @@ const create=async (mode,capacity='5')=>(await act('course',{title:'Responsible 
 const lesson={section:'First steps',title:'Methods',body:'Check the baseline.',required:'yes',limit:'2',minutes:'30',pass:'75'}
 test('Login choices, private views, direct enrolment, immutable releases and seat concurrency',async()=>{
   for(const route of ['/dashboard','/student','/teaching','/business','/admin/learning','/dashboard/certificates']){
-    assert.match(await get(route),/Email verification/)
+    assert.match(await get(route),/Account access/)
     assert.match(await get(route),/Business customer/)
   }
   for(const path of ['/admin/learning','/admin/learning?tab=courses','/admin/learning?tab=companies','/admin/learning?tab=completion','/bn/admin/learning'])

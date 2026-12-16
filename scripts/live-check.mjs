@@ -9,10 +9,12 @@ export async function checkSite(request = fetch) {
   const state = await health.json()
   console.log('Storage:', state.storage, '| Authentication:', state.authentication,
     '| Notifications:', state.emailNotifications)
-  const results = await Promise.all(['/signup','/login','/student','/teaching','/business','/admin'].map(async path=>{
+  const results = await Promise.all(['/signup','/login','/student','/teaching','/business','/admin','/forgot-password'].map(async path=>{
     const r=await read(path)
     const html=await r.text()
-    const ok=r.ok && html.includes('data-action="code"') && html.includes('data-action="verify"')
+    const recovery=path==='/forgot-password'
+    const ok=r.ok && (recovery ? html.includes('data-action="code"')&&html.includes('data-action="verify"'):
+      html.includes('data-action="'+(path==='/signup'?'register':'password')+'"')&&html.includes('type="password"')&&!html.includes('data-action="code"')&&!html.includes('data-action="verify"'))
       && !html.includes('Local practice mode') && !html.includes('Local verification code')
     console.log(path,ok?'Form available':'Unavailable')
     return ok
@@ -23,7 +25,7 @@ export async function checkSite(request = fetch) {
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   try {
     if (!await checkSite()) process.exitCode=1
-    else console.log('Configuration and forms are ready. Verify delivery by signing in with your own email.')
+    else console.log('Configuration and forms are ready. Email codes are only used for password recovery.')
   } catch {
     console.error('Could not read the production readiness report. Check the deployment and network.')
     process.exitCode=1
