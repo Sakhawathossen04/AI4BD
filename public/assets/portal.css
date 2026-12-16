@@ -173,3 +173,15 @@ body:has(.member-shell) {background:#f7f6f3}
   .member-id {gap:10px;font-size:13px}
   .member-header .brand {flex-shrink:0}
 }
+
+.account-steps [aria-current=step] {color:var(--red);font-weight:650}
+.account-steps [aria-current=step]::before {background:var(--red);color:white}
+.code-window {font-variant-numeric:tabular-nums;font-size:15px;color:var(--muted);margin:14px 0 6px}
+.password-visibility {justify-self:end;font-size:14px;margin-top:-8px}
+.rail-count {margin-left:auto;background:var(--red);color:white;border-radius:14px;min-width:23px;padding:2px 6px;font-size:12px;text-align:center}
+.resume-course {display:flex;justify-content:space-between;gap:18px;align-items:center;flex-wrap:wrap;padding:clamp(18px,2.5vw,32px);border:1px solid #cbddd8;background:#edf6f2;border-radius:16px;margin:20px 0}
+.resume-course h2 {margin:6px 0}
+.resume-course p {margin:0 0 10px;font-size:16px}
+.resume-course .kicker,.resume-course small {color:#155249}
+.resume-course .btn {background:#124d45;border-color:#124d45}
+.resume-course progress {width:min(200px,70%);height:10px;accent-color:#124d45}

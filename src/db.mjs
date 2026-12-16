@@ -94,6 +94,14 @@ function repository(run) {
         )
       ).map(unpack)
     },
+    async unreadCount(owner) {
+      // Match the latest 100 items shown by /notifications. No message bodies in the rail.
+      const [row]=await run(`SELECT COUNT(*) AS total FROM
+        (SELECT id FROM ai4bd_records WHERE kind='mail' AND owner=? ORDER BY changed DESC,id LIMIT 100) AS inbox
+        WHERE NOT EXISTS (SELECT 1 FROM ai4bd_records AS seen
+          WHERE seen.kind='readNotice' AND seen.id=inbox.id AND seen.owner=?)`,[owner,owner])
+      return Number(row.total)
+    },
     async set(kind, id, data, owner = data.owner || '') {
       const { id: ignore, owner: skip, changed: time, ...fields } = data
       await run(

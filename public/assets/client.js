@@ -73,17 +73,47 @@
   const occupation = $('select[name="occupation"]')
   if (occupation) {
     const org = occupation.form.elements.institution
-    const sync = () => {org.required = occupation.value === 'Student'}
+    const marker=document.createElement('span')
+    marker.textContent=' *'
+    marker.setAttribute('aria-hidden','true')
+    org.before(marker)
+    const sync = () => {
+      org.required = occupation.value === 'Student'
+      marker.hidden=!org.required
+    }
     occupation.addEventListener('change',sync)
     sync()
   }
+  const bn = document.documentElement.lang==='bn'
+  let clock
+  function verificationStep(on,lifetime=0){
+    clearInterval(clock)
+    const steps=all('.account-steps li')
+    steps.forEach((li,i)=>{
+      if(i===(on?1:0))li.setAttribute('aria-current','step')
+      else li.removeAttribute('aria-current')
+    })
+    const area=$('[data-code-window]')
+    if(!on||!area)return
+    const until=Date.now()+lifetime
+    const refresh=()=>{
+      const s=Math.max(0,Math.ceil((until-Date.now())/1000))
+      area.textContent=s?(bn?'কোডের মেয়াদ শেষ হতে বাকি ':'Code expires in ')+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):
+        (bn?'কোডের মেয়াদ শেষ। নতুন কোড পাঠান।':'Code expired. Select Resend code to continue.')
+      if(!s)clearInterval(clock)
+    }
+    clock=setInterval(refresh,1000)
+    refresh()
+  }
   const first = $('form[data-action="code"],form[data-action="password"]')
   if (first) {
+    verificationStep(false)
     try {
       if (!first.elements.email.readOnly) first.elements.email.value = sessionStorage.getItem('pending-email') || ''
       sessionStorage.removeItem('pending-email')
     } catch {}
     $('[data-change-email]').onclick = () => {
+      verificationStep(false)
       $('#verify').hidden = true
       first.hidden = false
       $('.status', first).textContent = ''
@@ -139,7 +169,8 @@
       if (el.value) body[el.name] = new Date(el.value + '+06:00').toISOString()
     })
     const status = $('.status', form)
-    status.textContent = 'Saving…'
+    status.textContent = body.action==='code'?(bn?'কোড পাঠানো হচ্ছে…':'Sending code…'):
+      ['verify','password'].includes(body.action)?(bn?'যাচাই করা হচ্ছে…':'Verifying…'):'Saving…'
     status.classList.remove('error')
     form.dataset.busy = 'yes'
     const buttons = all('button', form)
@@ -188,6 +219,7 @@
         $('.status', f).textContent = result.devCode
           ? 'Local verification code · ' + result.devCode
           : document.documentElement.lang === 'bn' ? 'সর্বশেষ কোডটি ব্যবহার করুন।' : 'Use the latest code. Earlier codes no longer work.'
+        verificationStep(true,result.lifetime)
         verify.hidden = false
         form.hidden = true
         f.elements.code.focus()
@@ -196,10 +228,7 @@
         try {
           sessionStorage.setItem('pending-email', result.pending)
         } catch {}
-      if (result.path)
-        redirect(
-          !result.onboarding && !result.reauth && ['verify','password'].includes(body.action) ? body.next || '/dashboard' : result.path,
-        )
+      if (result.path) redirect(result.path)
       if (body.action === 'inquiry') {
         all('label, fieldset, .fields, .choices, button, small', form).forEach(
           (el) => (el.hidden = true),

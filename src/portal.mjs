@@ -1,3 +1,5 @@
+import {returnPath,withReturn} from './return-path.mjs'
+import {active,progress,ready} from './learning.mjs'
 import {memberFields,verifyBlock,profilePage,security} from './account-ui.mjs'
 import { cfg, canSign, canMail, neonLogin, practice, hash, check } from './db.mjs'
 import {
@@ -68,7 +70,7 @@ function login(c) {
   params.delete('method')
   params.delete('updated')
   const query=params.size?'?'+params:''
-  const target=signup?'/dashboard':c.path==='/login'?params.get('next')||'/dashboard':c.path+query
+  const target=returnPath(signup||c.path==='/login'?params.get('next'):c.path+query)
   const methodLink=method=>c.path+query+(method==='password'?(query?'&':'?')+'method=password':'')
   const methods=signup?'':`<div class="auth-methods">
     <a href="${esc(methodLink('code'))}" ${!password?'aria-current="page"':''}>${l('Email code','ইমেইল কোড')}</a>
@@ -79,7 +81,7 @@ function login(c) {
     (password?field('password',l('Password','পাসওয়ার্ড'),'','password',true,'autocomplete="current-password" maxlength="256"')+hidden('next',target):''),
     signup?l('Send verification code','যাচাই কোড পাঠান'):password?l('Sign in','লগইন করুন'):l('Send sign-in code','লগইন কোড পাঠান'))
   const body=codeForm+verifyBlock(c,target,signup?l('Verify & create account','যাচাই করে অ্যাকাউন্ট খুলুন'):l('Verify & sign in','যাচাই করে লগইন করুন'))+
-    (password?link('/forgot-password',l('Forgot password?','পাসওয়ার্ড ভুলে গেছেন?')):'')
+    (password?link(withReturn('/forgot-password',target),l('Forgot password?','পাসওয়ার্ড ভুলে গেছেন?')):'')
   const modes = Object.assign(Object.create(null),{
     student:[l('Student sign in','শিক্ষার্থী লগইন'),l('Resume lessons, submit a project or accept your course invitation.','পাঠ চালিয়ে যান, প্রকল্প জমা দিন অথবা আমন্ত্রণ গ্রহণ করুন।')],
     teaching:[l('Instructor sign in','শিক্ষক লগইন'),l('Prepare course materials, review written answers and follow your learners.','পাঠ সাজান, উত্তর মূল্যায়ন করুন এবং শিক্ষার্থীদের অগ্রগতি দেখুন।')],
@@ -88,12 +90,12 @@ function login(c) {
   })
   const workspace = target.split(/[?#]/, 1)[0].split('/')[1]
   const demo = workspace==='teaching'?'instructor':modes[workspace]?workspace:'student'
-  const [title,desc]=signup ? [l('Create a student account','শিক্ষার্থী অ্যাকাউন্ট খুলুন'),l('Verify your email to start learning. If you already have an account, the code signs you in.','ইমেইল যাচাই করে শুরু করুন। আগে অ্যাকাউন্ট খুলে থাকলে একই কোড দিয়ে লগইন হবে।')] : modes[workspace] || [l('Sign in','সাইন ইন'),l('Use your email to apply, resume a course or check a decision.','আবেদন, কোর্স ও সিদ্ধান্ত দেখতে ইমেইল দিয়ে প্রবেশ করুন।')]
-  const other = signup ? link('/login',l('Already registered? Sign in','অ্যাকাউন্ট আছে? লগইন করুন')) :
-    link('/signup',l('New student? Create an account','নতুন শিক্ষার্থী? অ্যাকাউন্ট খুলুন'))
+  const [title,desc]=signup ? [l('Create a student account','শিক্ষার্থী অ্যাকাউন্ট খুলুন'),l('Create one profile for courses, applications and certificates. Existing members can sign in below.','কোর্স, আবেদন ও সনদের জন্য একটি প্রোফাইল খুলুন। আগে থেকেই অ্যাকাউন্ট থাকলে নিচে লগইন করুন।')] : modes[workspace] || [l('Sign in','সাইন ইন'),l('Use your email to apply, resume a course or check a decision.','আবেদন, কোর্স ও সিদ্ধান্ত দেখতে ইমেইল দিয়ে প্রবেশ করুন।')]
+  const other = signup ? link(withReturn('/login',target),l('Already registered? Sign in','অ্যাকাউন্ট আছে? লগইন করুন')) :
+    link(withReturn('/signup',target),l('New student? Create an account','নতুন শিক্ষার্থী? অ্যাকাউন্ট খুলুন'))
   const steps = signup ? `<ol class="account-steps"><li>${l('Tell us about yourself.','আপনার পরিচয় দিন।')}</li>
       <li>${l('Enter the code from your inbox.','ইমেইলে পাওয়া কোড লিখুন।')}</li>
-      <li>${l('Set an optional password in Security.','নিরাপত্তা পেজে চাইলে পাসওয়ার্ড দিন।')}</li></ol>` : entryChoices(c,'/'+workspace)
+      <li>${l('Set an optional password in Security.','নিরাপত্তা পেজে চাইলে পাসওয়ার্ড দিন।')}</li></ol>` : entryChoices(c,'/'+workspace,password)
   const access = canSign ? local() + body : notReady()
   return page(title,section('',`<div class="split formpage lp-login">
     <div>${kicker('AI4BD  /  '+l('Member portal','সদস্য পোর্টাল'))}<h1>${title}</h1><p>${desc}</p>${steps}</div>
@@ -112,13 +114,18 @@ async function notifications(c) {
   const [rows, read] = await Promise.all([c.db.list('mail',c.user,100), c.db.list('readNotice',c.user)])
   const seen = new Set(read.map(r=>r.id))
   rows.sort((a,b)=>(b.created || b.changed)-(a.created || a.changed))
-  const cards = rows.map(m => panel(m.subject,
+  const pending=rows.filter(m=>!seen.has(m.id)).length
+  c.unread=pending
+  const onlyNew=c.params.get('status')==='new'
+  const shown=onlyNew?rows.filter(m=>!seen.has(m.id)):rows
+  const cards = shown.map(m => panel(m.subject,
       '<small>'+esc(when(m.created || m.changed))+' · '+(seen.has(m.id)?'Read':'New')+'</small>'+
       '<p class="notice-body">'+esc(m.body)+'</p>'+
-      (seen.has(m.id)?'':form('readNotice',idField(m.id),'Mark as read','mini')))).join('')
+      (seen.has(m.id)?'':form('readNotice',idField(m.id)+hidden('view',onlyNew?'new':'all'),'Mark as read','mini')))).join('')
   return page('Notifications',section('',`<div class="line"><h1>${c.l('Notifications','বার্তা')}</h1></div>
-    <p>Latest course, invitation and application updates for your verified email.</p>
-    ${cards || empty('No notifications yet','Your updates will appear here.',link('/student','My learning'))}`))
+    <div class="lp-tabs staff-tabs"><a href="/notifications" ${!onlyNew?'aria-current="page"':''}>${c.l('All updates','সব বার্তা')}</a>
+    <a href="/notifications?status=new" ${onlyNew?'aria-current="page"':''}>${c.l('Unread','অপঠিত')} (${pending})</a></div>
+    ${cards || empty(onlyNew?'You’re up to date':'No notifications yet','Your course, invitation and application updates will appear here.')}`))
 }
 function newsletter(c, sub) {
   const confirm = c.path === '/preferences',
@@ -285,11 +292,22 @@ async function dashboard(c) {
   ])
   const profile=profiles[0]||{}
   const invited=invitations.filter(s=>s.email===c.user&&s.status==='Invited').length
+  const current=courses.filter(active).sort((a,b)=>b.activity-a.activity)
+  let resume=''
+  for(const enrolment of current.slice(0,3)){
+    const s=await progress(c.db,enrolment)
+    if(ready(s)||!s.next||s.finished===s.total)continue
+    resume=`<div class="resume-course"><div>${kicker(c.l('Continue learning','কোর্স চালিয়ে যান'))}<h2>${esc(s.release.title)}</h2>
+      <p>${esc(s.next.title)}</p><progress max="100" value="${s.percent}" aria-label="Course progress"></progress> <small>${s.percent}%</small></div>
+      ${button('/student/'+enrolment.id+'/'+encodeURIComponent(s.next.id),c.l('Open lesson','পাঠ খুলুন'))}</div>`
+    break
+  }
   const stats=[[c.l('Applications','আবেদন'),apps.length],[c.l('Enrolments','কোর্স'),courses.filter(e=>!e.removed).length],[c.l('Bookings','বুকিং'),bookings.length]]
   return page('Dashboard',section('',
     `<div class="line"><div>${kicker(profile.name?c.l('Welcome, ','স্বাগতম, ')+profile.name:'AI4BD')}
     <h1>${c.l('My dashboard','আমার ড্যাশবোর্ড')}</h1></div>${apps.length?button('/apply','New application'):''}</div>
     <div class="lp-stats overview">${stats.map(([label,count])=>'<div><b>'+count+'</b><span>'+label+'</span></div>').join('')}</div>
+    ${resume}
     ${invited?link('/student',invited+' invitation(s) awaiting your reply'):''}
     ${!credential?'<p class="hint-line">'+c.l('Prefer signing in with a password? Set one under Security.','পাসওয়ার্ড দিয়ে লগইন করতে চাইলে নিরাপত্তা পেজে সেট করুন।')+'</p>':''}`
     ) + section(

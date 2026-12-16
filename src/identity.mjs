@@ -1,3 +1,4 @@
+import {returnPath,withReturn} from './return-path.mjs'
 import { scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { live, canSign, canMail, check, hash, token, otp, write, deliver, practice, neonLogin, database } from './db.mjs'
@@ -38,15 +39,16 @@ export async function securityInfo(db,email){
   const cred=await db.get('credential',hash(email))
   return {enabled:!!cred,step:!!cred?.step,required:await privileged(db,email)}
 }
-async function issue(db,email,session,method){
+async function issue(db,email,session,method,destination){
+  const next=returnPath(destination)
   const id=hash(email), account=await db.get('account',id), now=Date.now()
   // First-time direct sign-in verifies the address but does not skip enrolment.
   const onboarding=live && method==='email' && !account && !await privileged(db,email)
   if(!onboarding)await db.set('account',id,{verifiedAt:account?.verifiedAt||now,lastLogin:now},email)
   if(session) await db.del('session',hash(session))
   const sid=token(32)
-  await db.set('session',hash(sid),{expires:now+(onboarding?1800000:604800000),method,onboarding},email)
-  return {ok:true,path:onboarding?'/account/profile':'/dashboard',onboarding,cookie:sid}
+  await db.set('session',hash(sid),{expires:now+(onboarding?1800000:604800000),method,onboarding,...(onboarding?{next}:{})},email)
+  return {ok:true,path:onboarding?'/account/profile':next,onboarding,cookie:sid}
 }
 export async function authenticate(d,{user,session,ip},email,quota) {
   check(canSign,'Account services are unavailable.',503)
@@ -72,11 +74,11 @@ export async function authenticate(d,{user,session,ip},email,quota) {
       const login=await write(async db=>{
         const current=await db.get('credential',key)
         check(current?.version===checkedVersion,wrong,401)
-        if(!await needsStep(db,email,current))return issue(db,email,session,'password')
+        if(!await needsStep(db,email,current))return issue(db,email,session,'password',d.next)
       })
       if(login)return login
     }
-    const code=otp(),id=token(18)
+    const code=otp(),id=token(18),expires=Date.now()+(neonLogin?300000:600000)
     await write(async db=>{
       await db.cleanup()
       await quota(db,'otp:'+email,5,600000)
@@ -89,7 +91,7 @@ export async function authenticate(d,{user,session,ip},email,quota) {
       await db.set('otp',id,{
         purpose, details, version:credential?.version||null,
         binding:purpose==='security'?hash(session):null,
-        tries:0, expires:Date.now()+(neonLogin?300000:600000),
+        tries:0, expires,
         ...(neonLogin?{provider:'neon'}:{digest:hash(id+code)})
       },email)
     })
@@ -100,7 +102,7 @@ export async function authenticate(d,{user,session,ip},email,quota) {
       await write(db=>db.del('otp',id))
       throw error
     }
-    return {ok:true,challenge:id,...(practice&&!canMail?{devCode:code}:{})}
+    return {ok:true,challenge:id,lifetime:Math.max(0,expires-Date.now()),...(practice&&!canMail?{devCode:code}:{})}
   }
   const id=String(d.challenge||''), code=String(d.code||'').trim()
   check(/^[a-f0-9]{36}$/.test(id) && /^\d{6,8}$/.test(code),invalid,401)
@@ -140,7 +142,7 @@ export async function authenticate(d,{user,session,ip},email,quota) {
       await db.set('contact',key,contact,email)
       await db.set('profile',key,{name,bio:'',url:'',share:false},email)
     }
-    return issue(db,email,session,r.purpose==='second'?'password+email':r.details?'signup':'email')
+    return issue(db,email,session,r.purpose==='second'?'password+email':r.details?'signup':'email',d.next)
   })
   check(granted,invalid,401)
   if(!granted.rotate)return granted
@@ -151,6 +153,6 @@ export async function authenticate(d,{user,session,ip},email,quota) {
     await db.set('credential',key,{salt,digest:value,version:token(16),step:granted.step},email)
     for(const row of await db.list('session',email))await db.del('session',row.id)
     await db.log(email,'Password changed and sessions revoked','self')
-    return {ok:true,cookie:'',path:'/login?method=password&updated=1',reauth:true}
+    return {ok:true,cookie:'',path:withReturn('/login?method=password&updated=1',pending.purpose==='recovery'?returnPath(d.next):'/dashboard'),reauth:true}
   })
 }

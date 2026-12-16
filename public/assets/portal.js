@@ -129,3 +129,30 @@
     })
   }
 }
+
+{
+  const bn=document.documentElement.lang==='bn'
+  for(const form of document.querySelectorAll('form[data-action="verify"],form[data-action="password"]')){
+    const inputs=[...form.querySelectorAll('input[type="password"]')]
+    if(!inputs.length)continue
+    const button=document.createElement('button')
+    button.className='textbutton password-visibility'
+    button.type='button'
+    function reveal(on){
+      inputs.forEach(input=>input.type=on?'text':'password')
+      button.setAttribute('aria-pressed',String(on))
+      button.textContent=on?(bn?'পাসওয়ার্ড লুকান':'Hide password'):(bn?'পাসওয়ার্ড দেখুন':'Show password')
+    }
+    reveal(false)
+    button.onclick=()=>reveal(inputs[0].type==='password')
+    form.addEventListener('reset',()=>reveal(false))
+    form.addEventListener('submit',()=>reveal(false))
+    inputs.at(-1).closest('label').after(button)
+    if(inputs.length===2){
+      const check=()=>inputs[1].setCustomValidity(inputs[1].value&&inputs[0].value!==inputs[1].value?
+        (bn?'পাসওয়ার্ড দুটো মিলছে না।':'Passwords do not match.'):'')
+      inputs.forEach(input=>input.addEventListener('input',check))
+      form.addEventListener('reset',()=>inputs[1].setCustomValidity(''))
+    }
+  }
+}

@@ -27,6 +27,7 @@ import {
   partnerTicket,
 } from './catalog.mjs'
 import { assist } from './assistant.mjs'
+import {returnPath} from './return-path.mjs'
 import { authenticate, memberDetails } from './identity.mjs'
 import { learningAction } from './learning-actions.mjs'
 import { admit, project, notice } from './learning.mjs'
@@ -229,7 +230,7 @@ export async function perform(d, c) {
       check(message?.owner === user, 'Message not found.', 404)
       // Keep the outbox untouched so a read cannot restart email delivery.
       await db.set('readNotice', message.id, {readAt: Date.now()}, user)
-      return go('/notifications')
+      return go(d.view==='new'?'/notifications?status=new':'/notifications')
     }
     if (action === 'unsubscribe') {
       await db.del('subscriber', hash(user))
@@ -237,17 +238,19 @@ export async function perform(d, c) {
     }
     if (action === 'details') {
       const {name,...contact} = memberDetails(d)
+      let destination='/account/profile?saved=1'
       if(c.onboarding){
         const row=await db.get('session',hash(session))
         check(row?.owner===user && row.onboarding && row.expires>Date.now(),'Please sign in again.',401)
         check(!await db.get('account',hash(user)),'Already registered. Sign out and sign in again.',409)
+        destination=returnPath(row.next)
         await db.set('account',hash(user),{verifiedAt:row.changed,lastLogin:Date.now()},user)
         await db.set('session',row.id,{onboarding:false,expires:Date.now()+604800000,method:'signup'},user)
       }
       const profile = await db.get('profile',hash(user))
       await db.set('profile',hash(user),{share:false,bio:'',url:'',...profile,name},user)
       await db.set('contact',hash(user),contact,user)
-      return go(c.onboarding?'/dashboard':'/account/profile?saved=1')
+      return go(destination)
     }
     if (action === 'profile') {
       const existing = await db.get('profile', hash(user))

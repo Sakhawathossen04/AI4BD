@@ -107,6 +107,12 @@ test('Login choices, private views, direct enrolment, immutable releases and sea
   assert.deepEqual(results.map(r=>r.http).sort(),[200,409])
   const index=results.findIndex(r=>r.http===200),winner=[user,other][index]
   const path=results[index].path
+  const dashboard=await get('/dashboard',winner)
+  assert.match(dashboard,/Open lesson/)
+  const target=dashboard.match(/href="(\/student\/[^"]+)">Open lesson/)[1]
+  assert.ok(target.startsWith(path+'/'))
+  assert.match(await get(target,winner),/Check the baseline/)
+  assert.doesNotMatch(await get('/dashboard',[other,user][index]),/Check the baseline|Open lesson/)
   await get(path,[other,user][index],404)
   await act('lesson',{cid,revision:'2',...lesson,title:'Second edition only'},teacher)
   await act('publish',{cid,revision:'3'})

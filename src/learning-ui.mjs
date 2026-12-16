@@ -31,12 +31,12 @@ const days=(value=0,max=3650)=>field('days','Access days'+(max===3650?' · 0 for
 const quantity=()=>field('capacity','Seats',25,'number',true,'min="1" max="10000"')
 const list=async (rows,fn)=>(await Promise.all(rows.map(fn))).join('')
 const status=(s,e)=>e.removed?'Removed':!active(e)?'Expired':s.certificate?.valid?'Certified':ready(s)?'Ready for approval':'In progress'
-export function entryChoices(c,target){
+export function entryChoices(c,target,password=false){
   const l=c.l
   return `<div class="lp-choices"><strong>${l('Choose your workspace','পোর্টাল বেছে নিন')}</strong>${tabs([
     ['/student',l('Student','শিক্ষার্থী'),'/student'],['/teaching',l('Instructor','শিক্ষক'),'/teaching'],
     ['/business',l('Business customer','প্রতিষ্ঠান'),'/business'],['/admin',l('Admin','অ্যাডমিন'),'/admin']
-  ],target==='/dashboard'?'/student':target)}<small>${l('Use your registered email. Staff and team access must be assigned by AI4BD.','নিবন্ধিত ইমেইল ব্যবহার করুন। দায়িত্ব অনুযায়ী প্রবেশাধিকার দেওয়া হয়।')}</small></div>`
+  ].map(([p,title,key])=>[p+(password?'?method=password':''),title,key]),target)}<small>${l('Use your registered email. Staff and team access must be assigned by AI4BD.','নিবন্ধিত ইমেইল ব্যবহার করুন। দায়িত্ব অনুযায়ী প্রবেশাধিকার দেওয়া হয়।')}</small></div>`
 }
 function layout(c,label,heading,description,body,variant=''){
   return page(heading,`<div class="lp lp-page ${variant}"><div class="wrap">
@@ -54,7 +54,7 @@ async function courseCards(c,entries){
       ${meter(s)}${escp(revision?'Feedback received · '+revision.stage:s.finished===s.total?(ready(s)?'All requirements met.':'Continue with your project.'):'Up next · '+s.next.title)}
       ${feedback?note('Mentor · '+feedback.slice(0,160)+(feedback.length>160?'…':'')):''}
       ${course.due?'<small>Target · '+when(course.due)+'</small>':''}
-      ${tray(button(target,cta)+ (e.app?link('/workspace/'+e.reference,'Project workspace'):''))}</article>`
+      ${tray(button(target,cta)+ (e.app&&target!==('/workspace/'+e.reference)?link('/workspace/'+e.reference,'Project workspace'):''))}</article>`
   })+'</div>'
 }
 async function student(c){
@@ -72,7 +72,7 @@ async function student(c){
     const release=await db.get('release',course.published)
     return panel(org.name+' · '+release.title,
       escp('Your organisation will see your email, enrolment status and learning progress for this course. Access lasts '+Math.min(s.days,course.days||s.days)+' days.')+
-      action('accept',ids({seat:s.id})+field('name','Name on certificate','', 'text',true,'maxlength="90"')+
+      action('accept',ids({seat:s.id})+field('name','Name on certificate',profile?.name||'', 'text',true,'maxlength="90"')+
         tick('consent','I agree to enrol and share my progress with this organisation.',false,true)+
         tick('share','Allow my organisation to download my certificate.'),'Accept invitation'))
   })
@@ -90,7 +90,7 @@ async function student(c){
     boxes([['Enrolled',entries.length],['Lessons complete',states.reduce((n,s)=>n+s.finished,0)],['In review',inReview],['Certificates',states.filter(s=>s.certificate?.valid).length]])+
     invitations+(entries.length?await courseCards(c,entries):empty('Start your learning journey','Accept a course invitation, enrol below or apply for a programme.',button('/apply','View intakes')))+
     (explore?'<h2>Open courses</h2><div class="lp-grid">'+explore+'</div>':'')+
-    tray(link('/apply','Explore programmes')+link('/dashboard','Applications & offers')))
+    (entries.length?tray(link('/apply','Explore programmes')):''))
 }
 function aiForm(keys,student=false){
   if(!assistantEnabled)return ''

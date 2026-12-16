@@ -1,3 +1,4 @@
+import {returnPath,withReturn} from './return-path.mjs'
 import {canSign,hash,neonLogin} from './db.mjs'
 import {occupations,interests,securityInfo} from './identity.mjs'
 import {button,esc,field,fields,form,hidden,kicker,link,note,page,panel,section,select,tick} from './ui.mjs'
@@ -20,11 +21,13 @@ export function verifyBlock(c,target,label,extra=''){
       `autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{${digits}}" maxlength="${digits}"`)+
     hidden('next',target)+extra,label)
   return `<div id="verify" hidden><p data-instructions></p>${verify}
+    <p class="code-window" data-code-window></p>
     <div class="auth-options"><button type="button" class="textbutton" data-resend>${l('Resend code','নতুন কোড পাঠান')}</button>
     <button type="button" class="textbutton" data-change-email>${c.user?l('Cancel','বাতিল'):l('Change email','ইমেইল পরিবর্তন')}</button></div></div>`
 }
 export async function security(c,recovery=false){
   const l=c.l, info=recovery?{}:await securityInfo(c.db,c.user)
+  const target=recovery?returnPath(c.params.get('next')):'/dashboard'
   const title=recovery?l('Reset password','পাসওয়ার্ড পুনরায় সেট করুন'):l('Security','নিরাপত্তা')
   const attrs='autocomplete="new-password" minlength="15" maxlength="256"'
   const extra=field('newPassword',l('New password','নতুন পাসওয়ার্ড'),'','password',true,attrs)+
@@ -38,12 +41,12 @@ export async function security(c,recovery=false){
     l('Send verification code','যাচাই কোড পাঠান'))
   const body=panel(recovery?'Verify your email':info.enabled?'Change password or two-step setting':'Set a password',
     '<p class="auth-hint">'+l('Verify your email, then enter a new password.','ইমেইল যাচাই করে নতুন পাসওয়ার্ড দিন।')+'</p>'+
-    (canSign?start+verifyBlock(c,'/login',l('Save password & sign out','পাসওয়ার্ড সেভ করে সাইন আউট করুন'),extra):note('Email verification unavailable.')))
-  if(recovery)return page(title,section('',`<div class="split formpage lp-login"><div>${kicker('AI4BD / Account recovery')}<h1>${title}</h1>${link('/login','Back to sign in')}</div><div>${body}</div></div>`,'','auth-section'))
+    (canSign?start+verifyBlock(c,target,l('Save password & sign out','পাসওয়ার্ড সেভ করে সাইন আউট করুন'),extra):note('Email verification unavailable.')))
+  if(recovery)return page(title,section('',`<div class="split formpage lp-login"><div>${kicker('AI4BD / Account recovery')}<h1>${title}</h1>${link(withReturn('/login?method=password',target),l('Back to sign in','লগইনে ফিরুন'))}</div><div>${body}</div></div>`,'','auth-section'))
   const count=(await c.db.list('session',c.user)).filter(s=>s.expires>Date.now()).length
   return page(title,section('',`<h1>${title}</h1><div class="account-grid"><div>${body}</div><div>${panel('Sign-in methods',
     note(info.enabled?'Password set':'Email code only')+(info.enabled?note(info.step||info.required?'Two-step verification on':'Password or email code'):'')+
-    '<p>To change your verification preference, set a new password with the option selected or cleared.</p>')}
+    (info.required?'<p>When a password is set, your role requires an email code on every sign-in.</p>':'<p>To change your verification preference, set a new password with the option selected or cleared.</p>'))}
     ${panel('Account and devices','<p>Active sessions: '+count+'</p>'+form('logoutAll','','Sign out on all devices','mini confirm'))}</div></div>`))
 }
 export async function profilePage(c){

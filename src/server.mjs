@@ -344,7 +344,8 @@ export default async function handler(req, res) {
     if (!c) return send(status, message, 'text/plain')
     const p = page(
       'Error ' + status,
-      section('', empty(String(status), message, button('/', 'Back to AI4BD'))),
+      section('', empty(status===403&&c.user?c.l('Access required','অনুমতি প্রয়োজন'):String(status), message,
+        c.user?button('/dashboard',c.l('Return to my dashboard','ড্যাশবোর্ডে ফিরুন')):button('/', 'Back to AI4BD'))),
     )
     return send(status, frame(c, { ...p, status }))
   }
