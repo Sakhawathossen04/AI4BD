@@ -42,6 +42,8 @@ The pages are individual requests with their own URLs. JavaScript enhances navig
 
 ## Deploying on Vercel
 
+For managed OTP sign-in without a Resend sender, set `DATABASE_URL`, `AI4BD_SITE_URL`, `ADMIN_EMAIL` and `NEON_AUTH_BASE_URL`. Use the branch's full Neon Auth URL including the database and auth path. Enable email code authentication and register the exact HTTPS site origin in Neon. This option uses a six-digit code. When both Resend variables are present the existing eight-digit delivery flow takes priority. General notifications, reminders and invitation emails still require a verified Resend sender. Without it, recipients can see invitations and feedback after signing in and mail stays queued.
+
 1. Put the contents of the project folder in your branch. Keep the function, public assets and package manifest at the same project root. Select Node.js 24.x. Keep the install, build and output settings in `vercel.json`. Deploy the complete source tree. The generated directory contains only static assets.
 2. Configure a private PostgreSQL URL for each environment. Use an isolated database for preview. The database user needs access to create `ai4bd_records` and its indexes. Use a provider with trusted TLS for remote connections. The implementation uses a small connection pool, disabled prepared statements and a short transaction-scoped advisory lock to prevent duplicate placements and reservations.
 3. Set `ADMIN_EMAIL`, `RESEND_API_KEY` and `MAIL_FROM` using a verified sender. Set `AI4BD_SITE_URL` and `AI4BD_CONTACT_EMAIL`. See `.env.example` for the full list. Never commit real keys. Disable client-side secrets and avoid sharing production credentials with previews.

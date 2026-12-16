@@ -148,7 +148,7 @@
         f.elements.challenge.value = result.challenge
         $('.status', f).textContent = result.devCode
           ? 'Local verification code · ' + result.devCode
-          : 'Check your email. Your code lasts 10 minutes.'
+          : 'Check your email and enter the most recent sign-in code.'
         verify.hidden = false
         form.hidden = true
         f.elements.code.focus()

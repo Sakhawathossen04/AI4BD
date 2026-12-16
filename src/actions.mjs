@@ -1,6 +1,7 @@
 import {
   cfg,
   canSign,
+  neonLogin,
   enabled,
   practice,
   canMail,
@@ -29,6 +30,7 @@ import {
   partnerTicket,
 } from './catalog.mjs'
 import { assist } from './assistant.mjs'
+import { sendNeonCode, verifyNeonCode } from './neon-login.mjs'
 import { learningAction } from './learning-actions.mjs'
 import { admit, project, notice } from './learning.mjs'
 function mail(v) {
@@ -125,11 +127,14 @@ export async function perform(d, c) {
         await db.set(
           'otp',
           id,
-          { digest: hash(id + code), expires: Date.now() + 600000, tries: 0 },
+          neonLogin
+            ? { provider: 'neon', expires: Date.now() + 300000, tries: 0 }
+            : { digest: hash(id + code), expires: Date.now() + 600000, tries: 0 },
           email,
         )
       })
-      await deliver(
+      if (neonLogin) await sendNeonCode(email)
+      else await deliver(
         email,
         'Your AI4BD sign-in code',
         'Use ' +
@@ -145,11 +150,13 @@ export async function perform(d, c) {
     }
     const id = val('challenge', 40),
       sid = token(32)
+    if (neonLogin) await verifyNeonCode(id, email, val('code', 12))
     const success = await write(async (db) => {
       const r = await db.get('otp', id)
-      if (!r || r.owner !== email || Date.now() >= r.expires || r.tries >= 5)
+      if (!r || r.owner !== email || Date.now() >= r.expires)
         return false
-      if (hash(id + val('code', 12)) !== r.digest) {
+      if (neonLogin ? r.provider !== 'neon' : r.provider || r.tries >= 5) return false
+      if (!neonLogin && hash(id + val('code', 12)) !== r.digest) {
         await db.set('otp', id, { ...r, tries: r.tries + 1 })
         return false
       }

@@ -1,4 +1,4 @@
-import { cfg, canSign, canMail, practice, hash, check } from './db.mjs'
+import { cfg, canSign, canMail, neonLogin, practice, hash, check } from './db.mjs'
 import {
   locate,
   labels,
@@ -60,6 +60,7 @@ const compact = (tag, title, desc, body) =>
   )
 const idField = (id) => hidden('id', id)
 function login(c) {
+  const digits = neonLogin ? 6 : 8
   const { l } = c,
     target =
       c.path === '/login'
@@ -78,7 +79,7 @@ function login(c) {
       ),
       l('Send sign-in code', 'কোড পাঠান'),
     ) +
-    `<div id="verify" hidden>${form('verify', hidden('email', '') + hidden('challenge', '') + field('code', '8-digit code', '', 'text', true, 'autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8"') + hidden('next', target), 'Verify & continue')}<button type="button" class="textbutton" data-resend>Change email or resend</button></div>`
+    `<div id="verify" hidden>${form('verify', hidden('email', '') + hidden('challenge', '') + field('code', digits+'-digit code', '', 'text', true, `autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{${digits}}" maxlength="${digits}"`) + hidden('next', target), 'Verify & continue')}<button type="button" class="textbutton" data-resend>Change email or resend</button></div>`
   const modes = Object.assign(Object.create(null),{
     student:[l('Student sign in','শিক্ষার্থী লগইন'),l('Resume lessons, submit a project or accept your course invitation.','পাঠ চালিয়ে যান, প্রকল্প জমা দিন অথবা আমন্ত্রণ গ্রহণ করুন।')],
     teaching:[l('Instructor sign in','শিক্ষক লগইন'),l('Prepare course materials, review written answers and follow your learners.','পাঠ সাজান, উত্তর মূল্যায়ন করুন এবং শিক্ষার্থীদের অগ্রগতি দেখুন।')],

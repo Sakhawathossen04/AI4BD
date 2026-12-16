@@ -32,7 +32,8 @@ export const cfg = {
 }
 export const enabled = !live || Boolean(cfg.url)
 export const canMail = Boolean(e.RESEND_API_KEY && e.MAIL_FROM)
-export const canSign = enabled && (practice || canMail)
+export const neonLogin = !practice && !canMail && !!e.NEON_AUTH_BASE_URL && /^https:\/\//.test(cfg.site)
+export const canSign = enabled && (practice || canMail || neonLogin)
 export const token = (n = 24) => randomBytes(n).toString('hex')
 export const hash = (v) => createHash('sha256').update(v).digest('hex')
 export const ref = (prefix) => prefix + '-' + token(6).toUpperCase()
