@@ -70,6 +70,7 @@ function login(c) {
   const body =
     form(
       'code',
+      (signup ? hidden('intent','signup') + field('name',l('Full name','পুরো নাম'),'','text',true,'autocomplete="name" maxlength="110"') : '') +
       field(
         'email',
         l('Email address', 'ইমেইল'),
@@ -80,7 +81,7 @@ function login(c) {
       ),
       signup ? l('Send verification code','যাচাই কোড পাঠান') : l('Send sign-in code', 'কোড পাঠান'),
     ) +
-    `<div id="verify" hidden>${form('verify', hidden('email', '') + hidden('challenge', '') + field('code', digits+'-digit code', '', 'text', true, `autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{${digits}}" maxlength="${digits}"`) + hidden('next', target), 'Verify & continue')}<button type="button" class="textbutton" data-resend>Change email or resend</button></div>`
+    `<div id="verify" hidden><p data-instructions></p>${form('verify', hidden('email', '') + hidden('challenge', '') + field('code', digits+'-digit code', '', 'text', true, `autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{${digits}}" maxlength="${digits}"`) + hidden('next', target), 'Verify & continue')}<button type="button" class="textbutton" data-resend>Change email or resend</button></div>`
   const modes = Object.assign(Object.create(null),{
     student:[l('Student sign in','শিক্ষার্থী লগইন'),l('Resume lessons, submit a project or accept your course invitation.','পাঠ চালিয়ে যান, প্রকল্প জমা দিন অথবা আমন্ত্রণ গ্রহণ করুন।')],
     teaching:[l('Instructor sign in','শিক্ষক লগইন'),l('Prepare course materials, review written answers and follow your learners.','পাঠ সাজান, উত্তর মূল্যায়ন করুন এবং শিক্ষার্থীদের অগ্রগতি দেখুন।')],
@@ -92,6 +93,18 @@ function login(c) {
   const [title,desc]=signup ? [l('Create a student account','শিক্ষার্থী অ্যাকাউন্ট খুলুন'),l('Verify your email to start learning. If you already have an account, the code signs you in.','ইমেইল যাচাই করে শুরু করুন। আগে অ্যাকাউন্ট খুলে থাকলে একই কোড দিয়ে লগইন হবে।')] : modes[workspace] || [l('Sign in','সাইন ইন'),l('Use your email to apply, resume a course or check a decision.','আবেদন, কোর্স ও সিদ্ধান্ত দেখতে ইমেইল দিয়ে প্রবেশ করুন।')]
   return page(title,section('',`<div class="split formpage lp-login"><div>${kicker('AI4BD  /  Member portal')}<h1>${title}</h1><p>${desc}</p>${signup ? link('/login',l('Already registered? Sign in','লগইন করুন')):link('/signup',l('New student? Create an account','শিক্ষার্থী অ্যাকাউন্ট খুলুন'))}${entryChoices(c,'/'+workspace)}</div>
     ${panel(l('Email verification','ইমেইল যাচাই'),(canSign?local()+body:notReady())+`<div class="buttons">${link('/demo/'+demo,l('Try a sample workspace','নমুনা পোর্টাল দেখুন'))}${link('/portals',l('All portals','সব পোর্টাল'))}</div>`)}</div>`))
+}
+async function notifications(c) {
+  const [rows, read] = await Promise.all([c.db.list('mail',c.user,100), c.db.list('readNotice',c.user)])
+  const seen = new Set(read.map(r=>r.id))
+  rows.sort((a,b)=>(b.created || b.changed)-(a.created || a.changed))
+  const cards = rows.map(m => panel(m.subject,
+      '<small>'+esc(when(m.created || m.changed))+' · '+(seen.has(m.id)?'Read':'New')+'</small>'+
+      '<p class="notice-body">'+esc(m.body)+'</p>'+
+      (seen.has(m.id)?'':form('readNotice',idField(m.id),'Mark as read','mini')))).join('')
+  return page('Notifications',section('',`<div class="line"><h1>${c.l('Notifications','বার্তা')}</h1>${link('/dashboard','Dashboard')}</div>
+    <p>Latest course, invitation and application updates for your verified email.</p>
+    ${cards || empty('No notifications yet','Your updates will appear here.',link('/student','My learning'))}`))
 }
 function newsletter(c, sub) {
   const confirm = c.path === '/preferences',
@@ -252,8 +265,8 @@ function applicationCard(a, c) {
  ${a.status === 'offered' ? `<div class="buttons">${form('respond', idField(a.id) + hidden('status', 'accepted'), 'Accept offer', 'confirm') + form('respond', idField(a.id) + hidden('status', 'declined'), 'Decline', 'confirm')}</div>` : transitions[a.status] ? form('respond', idField(a.id) + hidden('status', 'withdrawn'), 'Withdraw application', 'secondary-form confirm') : ''}</article>`
 }
 async function dashboard(c) {
-  const [apps, bookings, p, requests] = await Promise.all(
-    ['application', 'booking', 'profile', 'ticket'].map((k) =>
+  const [apps, bookings, p, requests, sessions] = await Promise.all(
+    ['application', 'booking', 'profile', 'ticket', 'session'].map((k) =>
       c.db.list(k, c.user),
     ),
   )
@@ -265,7 +278,9 @@ async function dashboard(c) {
       `<div class="line">${kicker(c.user)}${form('logout', '', 'Sign out', 'mini')}</div><h1>${c.l('My dashboard', 'আমার ড্যাশবোর্ড')}</h1>
  <div class="buttons">${!['student','instructor'].includes(c.role) ? button('/admin', 'Staff workspace') : ''}${button('/apply', 'Applications', 'outline') + button('/preferences', 'Email preferences', 'outline')}</div>`,
     ) +
-      await hubLinks(c) + section(
+      await hubLinks(c) + section('',details('Account and devices',
+        '<p>Active sessions: '+sessions.filter(s=>s.expires>Date.now()).length+'</p>'+
+        form('logoutAll','','Sign out on all devices','mini confirm'))) + section(
         'Applications',
         apps.length
           ? grid(apps.map((a) => applicationCard(a, c)).join(''), 2)
@@ -465,6 +480,7 @@ export async function portal(c) {
       '/dashboard',
       '/login',
       '/signup',
+      '/notifications',
       '/preferences',
       '/application/status',
     ].includes(path) &&
@@ -473,6 +489,7 @@ export async function portal(c) {
   )
     return null
   if (!user) return login(c)
+  if (path === '/notifications') return notifications(c)
   if (path === '/admin') return staff(c)
   if (path.startsWith('/workspace/')) return workspace(c)
   if (path === '/preferences')

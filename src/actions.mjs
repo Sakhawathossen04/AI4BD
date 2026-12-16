@@ -120,28 +120,35 @@ export async function perform(d, c) {
     if (action === 'code') {
       const code = otp(),
         id = token(18)
+      const name = d.intent === 'signup' ? val('name', 110) : ''
+      const onboarding = name ? {name} : {}
       await write(async (db) => {
         await db.cleanup()
         await quota(db, 'otp:' + email, 5, 600000)
         await quota(db, 'send:' + ip, 40, 600000)
+        // Only the newest challenge is valid for this email.
+        for (const old of await db.list('otp', email)) await db.del('otp', old.id)
         await db.set(
           'otp',
           id,
           neonLogin
-            ? { provider: 'neon', expires: Date.now() + 300000, tries: 0 }
-            : { digest: hash(id + code), expires: Date.now() + 600000, tries: 0 },
+            ? { ...onboarding, provider: 'neon', expires: Date.now() + 300000, tries: 0 }
+            : { ...onboarding, digest: hash(id + code), expires: Date.now() + 600000, tries: 0 },
           email,
         )
       })
-      if (neonLogin) await sendNeonCode(email)
-      else await deliver(
-        email,
-        'Your AI4BD sign-in code',
-        'Use ' +
-          code +
-          ' within ten minutes to sign in. If you did not request it, ignore this email.',
-        id,
-      )
+      try {
+        if (neonLogin) await sendNeonCode(email)
+        else await deliver(
+          email,
+          'Your AI4BD sign-in code',
+          'Use ' + code + ' within ten minutes to sign in. If you did not request it, ignore this email.',
+          id,
+        )
+      } catch (error) {
+        await write(db => db.del('otp', id))
+        throw error
+      }
       return {
         ok: true,
         challenge: id,
@@ -162,8 +169,12 @@ export async function perform(d, c) {
       }
       await db.del('otp', id)
       const accountId = hash(email)
-      if (!(await db.get('account', accountId))) {
-        await db.set('account', accountId, { verifiedAt: Date.now() }, email)
+      const account = await db.get('account', accountId)
+      await db.set('account', accountId, {
+        verifiedAt: account?.verifiedAt || Date.now(), lastLogin: Date.now(),
+      }, email)
+      if (!account && r.name && !(await db.get('profile', accountId))) {
+        await db.set('profile', accountId, {name: r.name, share: false, bio:'', url:''}, email)
       }
       if (session) await db.del('session', hash(session))
       await db.set(
@@ -183,6 +194,14 @@ export async function perform(d, c) {
   }
   if (action==='assist.lesson'||action==='assist.draft')
     return assist(d,{user,val,quota})
+  if (action === 'logoutAll') {
+    check(user, 'Sign in to continue.', 401)
+    await write(async db => {
+      for (const s of await db.list('session', user)) await db.del('session', s.id)
+      await db.log(user,'Signed out of all devices','self')
+    })
+    return { ...go('/login'), cookie: '' }
+  }
   if (action === 'logout') {
     if (session) await write((db) => db.del('session', hash(session)))
     return { ...go('/'), cookie: '' }
@@ -288,6 +307,13 @@ export async function perform(d, c) {
     const log = (event, id) => db.log(user, event, id)
     if (typeof action === 'string' && action.startsWith('lms.'))
       return learningAction(d,{db,user,role,cat,val,opt,mail,num,choice,url,log,quota})
+    if (action === 'readNotice') {
+      const message = await db.get('mail', val('id'))
+      check(message?.owner === user, 'Message not found.', 404)
+      // Keep the outbox untouched so a read cannot restart email delivery.
+      await db.set('readNotice', message.id, {readAt: Date.now()}, user)
+      return go('/notifications')
+    }
     if (action === 'unsubscribe') {
       await db.del('subscriber', hash(user))
       return go('/preferences')

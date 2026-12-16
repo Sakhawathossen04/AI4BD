@@ -37,6 +37,7 @@ function nav(c,flags){
     ['/dashboard',l('My dashboard','ড্যাশবোর্ড')],
     ['/student',l('My learning','আমার কোর্স')],
     [certPath,l('Certificates','সনদ')],
+    ['/notifications',l('Notifications','বার্তা')],
     ...(flags.teaching?[['/teaching',l('Teaching','শিক্ষক')]]:[]),
     ...(flags.business?[['/business',l('Business','প্রতিষ্ঠান')]]:[]),
     ...(flags.director?[[admin,l('Administration','পরিচালনা')]]:[])

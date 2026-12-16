@@ -1,5 +1,7 @@
 # AI4BD · Accelerate and AI4BD Research Lab
 
+[Neon setup and live checks in Bangla](NEON_BN.md) · Run `npm run check:live` to check configuration and form rendering.
+
 **Version 3.0** adds admission-linked learning, free enrolment, instructor and business workspaces, and completion certificates. [Portal guide in Bangla](PORTALS_BN.md) · [Operations](docs/PORTALS.md). For a disposable, populated walkthrough run `npm run demo` with Node 24.
 
 [বাংলা রান গাইড](START_HERE_BN.md) · [Migration](docs/MIGRATION.md) · [Test guide](docs/QA.md) · [Assets](docs/ASSETS.md)
@@ -46,8 +48,8 @@ For managed OTP sign-in without a Resend sender, set `DATABASE_URL`, `AI4BD_SITE
 
 1. Put the contents of the project folder in your branch. Keep the function, public assets and package manifest at the same project root. Select Node.js 24.x. Keep the install, build and output settings in `vercel.json`. Deploy the complete source tree. The generated directory contains only static assets.
 2. Configure a private PostgreSQL URL for each environment. Use an isolated database for preview. The database user needs access to create `ai4bd_records` and its indexes. Use a provider with trusted TLS for remote connections. The implementation uses a small connection pool, disabled prepared statements and a short transaction-scoped advisory lock to prevent duplicate placements and reservations.
-3. Set `ADMIN_EMAIL`, `RESEND_API_KEY` and `MAIL_FROM` using a verified sender. Set `AI4BD_SITE_URL` and `AI4BD_CONTACT_EMAIL`. See `.env.example` for the full list. Never commit real keys. Disable client-side secrets and avoid sharing production credentials with previews.
-4. Before opening applications, test the production email path using an address you control. Verify the staff login, issue a test call on preview, then test a submission, decision, withdrawal and event. Create real calls on production through Intakes. The hosted function suppresses practice records and never returns development codes. Without storage the website offers a public preview. Without mail, hosted sign-in stays unavailable.
+3. Set `ADMIN_EMAIL` and either enable Neon Auth as above or use `RESEND_API_KEY` and `MAIL_FROM` with a verified sender. Set `AI4BD_SITE_URL` and `AI4BD_CONTACT_EMAIL`. See `.env.example` for the full list. Never commit real keys. Disable client-side secrets and avoid sharing production credentials with previews.
+4. Before opening applications, test the production email path using an address you control. Verify the staff login, issue a test call on preview, then test a submission, decision, withdrawal and event. Create real calls on production through Intakes. The hosted function suppresses practice records and never returns development codes. Without storage the website offers a public preview. Hosted sign-in requires either managed OTP or a configured sender.
 5. Check organisation details, contact address, fee and compute commitments, image permissions, claims, deletion process, retention and privacy text before publication. Enable `AI4BD_ENABLE_INDEXING=true` only when ready. Preview deployments stay excluded.
 6. Keep database backups and test restoration. The contact address receives data access or correction requests. Record removal, retention and account changes require an operator process. A redeploy does not erase data.
 

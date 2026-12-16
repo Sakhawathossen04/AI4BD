@@ -146,6 +146,9 @@
       if (result.challenge) {
         const verify = $('#verify'),
           f = $('form', verify)
+        const instructions = $('[data-instructions]',verify)
+        if (instructions) instructions.textContent = (document.documentElement.lang === 'bn'
+          ? 'যাচাই কোডের জন্য এই ইমেইলটি দেখুন — ' : 'Check your inbox and spam folder for a code sent to ') + body.email
         f.reset()
         f.elements.email.value = body.email
         f.elements.challenge.value = result.challenge

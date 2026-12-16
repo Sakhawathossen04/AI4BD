@@ -92,3 +92,4 @@
 .lp-login .lp-tabs {margin-bottom:12px}
 .lp-login h1 {font-size:clamp(40px,5vw,74px);line-height:1.08}
 .lp .status {white-space:pre-line}
+.notice-body { white-space:pre-wrap; overflow-wrap:anywhere }

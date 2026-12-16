@@ -7,6 +7,9 @@ import {
   HTTPError,
   flush,
   enabled,
+  canSign,
+  canMail,
+  practice,
   write,
 } from './db.mjs'
 import { catalog, roleFor, base } from './catalog.mjs'
@@ -42,6 +45,7 @@ const oldPages = new Map([
 const privatePaths = [
   '/login',
   '/signup',
+  '/notifications',
   '/dashboard',
   '/preferences',
   '/admin',
@@ -177,6 +181,23 @@ export default async function handler(req, res) {
           : 'User-agent: *\nDisallow: /\n',
         'text/plain',
       )
+    // Readiness is independent of demo state. No identities, endpoints or keys.
+    if (path === '/health/ready') {
+      let connected = false
+      if (enabled) {
+        try {
+          const { read } = await database()
+          await read.get('settings', 'site')
+          connected = true
+        } catch { /* an unavailable database must fail readiness */ }
+      }
+      const ok = connected && canSign && !practice && !!cfg.admin && !!cfg.site
+      return json(ok ? 200 : 503, {
+        ok, storage: connected ? (practice ? 'local' : 'connected') : enabled ? 'unavailable' : 'missing',
+        authentication: practice ? 'local' : canSign ? 'configured' : 'unavailable',
+        emailNotifications: canMail ? 'configured' : 'in-app',
+      })
+    }
     const { read: db } = await database()
     if (path === '/api/cron') {
       check(

@@ -598,11 +598,14 @@ export async function staff(c) {
         )
         .join('') || none()
   if (tab === 'access') {
-    const people = await db.list('role'),
+    const accounts = await db.list('account',undefined,100),
+      people = await db.list('role'),
       mail = await db.list('mail', undefined, 150),
       audit = await db.list('audit', undefined, 100),
       subs = await db.list('subscriber')
     body =
+      details('Recently verified accounts',
+        accounts.map(a=>note(a.owner + ' · Last sign in ' + when(a.lastLogin || a.changed))).join('') || none()) +
       details(
         'Team permissions',
         form(

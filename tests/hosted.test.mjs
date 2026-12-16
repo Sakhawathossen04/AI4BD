@@ -99,3 +99,20 @@ test('Missing sender configuration blocks hosted authentication', () => {
   )
   assert.equal(r.status, 0)
 })
+test('Hosted health probe reflects storage and never returns identities or secrets', async()=>{
+  const response=await nativeFetch(address+'/api/site?__route=health/ready')
+  const result=await response.json()
+  assert.equal(response.status,pg?200:503)
+  assert.equal(result.storage,pg?'connected':'missing')
+  assert.equal(result.authentication,pg?'configured':'unavailable')
+  assert.doesNotMatch(JSON.stringify(result),/postgres:|example\.test|mocked-in-this-test|@/)
+})
+test('Vercel Postgres aliases work and invalid configuration never enables local fallback',()=>{
+  for (const [url,expected] of [['postgresql://sample:fake@db.example.test/app',true],['bad-url',false]]) {
+    const child=spawnSync(process.execPath,['--input-type=module','-e',
+      "import {canSign,practice,enabled} from './src/db.mjs';console.log(JSON.stringify([canSign,practice,enabled]))"],
+      {env:{...env,VERCEL:'1',DATABASE_URL:'',POSTGRES_URL:url,MAIL_FROM:'',RESEND_API_KEY:'',
+      NEON_AUTH_BASE_URL:'https://auth.example.test/neondb/auth',AI4BD_SITE_URL:'https://example.test'}})
+    assert.deepEqual(JSON.parse(child.stdout),[expected,false,expected])
+  }
+})

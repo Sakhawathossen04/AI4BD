@@ -13,12 +13,17 @@ if (
 export const live = Boolean(
   e.VERCEL || e.AI4BD_HOSTED || e.NODE_ENV === 'production',
 )
-const localDb =
-  !e.DATABASE_URL ||
-  ['localhost', '127.0.0.1', '[::1]'].includes(new URL(e.DATABASE_URL).hostname)
+// Explicitly empty test URLs keep test suites isolated from host credentials.
+const fallbackUrl = e.DATABASE_URL === '' && !e.VERCEL ? '' :
+  (e.POSTGRES_URL || e.DATABASE_URL_UNPOOLED || e.POSTGRES_URL_NON_POOLING || '')
+const connectionString = (e.DATABASE_URL || fallbackUrl).trim()
+const dbAddress = URL.canParse(connectionString) ? new URL(connectionString) : null
+const validPg = dbAddress && ['postgres:', 'postgresql:'].includes(dbAddress.protocol) && dbAddress.hostname
+const localDb = !connectionString ||
+  ['localhost', '127.0.0.1', '[::1]'].includes(dbAddress?.hostname)
 export const practice = !live && localDb
 export const cfg = {
-  url: e.DATABASE_URL,
+  url: validPg ? connectionString : '',
   site: (e.AI4BD_SITE_URL || '').replace(/\/$/, ''),
   email: e.AI4BD_CONTACT_EMAIL || 'info@ai4bd.org',
   admin: (e.ADMIN_EMAIL || (practice ? 'admin@example.test' : ''))
@@ -30,9 +35,14 @@ export const cfg = {
   donate: e.AI4BD_DONATION_URL || '',
   cron: e.CRON_SECRET,
 }
-export const enabled = !live || Boolean(cfg.url)
+export const enabled = Boolean(cfg.url) || practice
 export const canMail = Boolean(e.RESEND_API_KEY && e.MAIL_FROM)
-export const neonLogin = !practice && !canMail && !!e.NEON_AUTH_BASE_URL && /^https:\/\//.test(cfg.site)
+function validHttps(address) {
+  if (!URL.canParse(address)) return false
+  const u = new URL(address)
+  return u.protocol === 'https:' && !u.username && !u.password && !u.search && !u.hash
+}
+export const neonLogin = !practice && !canMail && validHttps(e.NEON_AUTH_BASE_URL) && validHttps(cfg.site)
 export const canSign = enabled && (practice || canMail || neonLogin)
 export const token = (n = 24) => randomBytes(n).toString('hex')
 export const hash = (v) => createHash('sha256').update(v).digest('hex')
@@ -148,10 +158,15 @@ async function init() {
           args,
         )
       }
-    await sql.begin(async (q) => {
-      await q.unsafe('SELECT pg_advisory_xact_lock(4563490)')
-      for (const stmt of schema) await q.unsafe(stmt)
-    })
+    try {
+      await sql.begin(async (q) => {
+        await q.unsafe('SELECT pg_advisory_xact_lock(4563490)')
+        for (const stmt of schema) await q.unsafe(stmt)
+      })
+    } catch (error) {
+      await sql.end({timeout:1}).catch(() => {})
+      throw error
+    }
     return {
       read: repository(run(sql)),
       transaction: (fn) =>
@@ -237,7 +252,7 @@ export async function notify(db, email, subject, body) {
   await db.set(
     'mail',
     id,
-    { subject, body, state: 'pending', attempts: 0 },
+    { subject, body, created: Date.now(), state: 'pending', attempts: 0 },
     email,
   )
   return id

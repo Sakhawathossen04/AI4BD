@@ -471,3 +471,37 @@ test('All staff areas render and sessions can be revoked', async () => {
   await post({ action: 'logout' }, student)
   assert.match(await get('/dashboard', student), /Email verification/)
 })
+test('Verified signup creates one private profile and resend replaces the old challenge',async()=>{
+  const email='new-member@example.test', db=(await database()).read
+  const page=await get('/signup')
+  assert.match(page,/name="intent" value="signup"/)
+  assert.match(page,/autocomplete="name"/)
+  const request = {action:'code',intent:'signup',email,name:'New Fellow',role:'admin'}
+  const old = await post(request)
+  const fresh = await post(request)
+  const verify = ({challenge,devCode}) => ({action:'verify',email,challenge,code:devCode})
+  assert.equal(await db.get('account',hash(email)),null)
+  await post(verify(old),'',401)
+  const {sid} = await post(verify(fresh))
+  assert.ok((await db.get('account',hash(email))).verifiedAt)
+  assert.equal((await db.get('profile',hash(email))).name,'New Fellow')
+  await get('/admin',sid,403)
+  const second = await post(verify(await post({...request,name:'Overwritten'})))
+  assert.equal((await db.get('profile',hash(email))).name,'New Fellow')
+  assert.match(await get('/dashboard',sid),/Active sessions: 2/)
+  await post({action:'logoutAll'},second.sid)
+  for (const s of [sid,second.sid]) assert.match(await get('/student',s),/Student sign in/)
+})
+
+test('A member can read only their own in-app notifications, independent of delivery',async()=>{
+  const {write,notify}=await import('../src/db.mjs')
+  const email='notice@example.test'
+  const sid=await login(email)
+  const mid=await write(db=>notify(db,email,'Invitation for a single recipient','Check <my course>'))
+  assert.doesNotMatch(await get('/notifications',other),/Invitation for a single recipient/)
+  assert.match(await get('/notifications',sid),/Check &lt;my course&gt;/)
+  await post({action:'readNotice',id:mid},other,404)
+  await post({action:'readNotice',id:mid},sid)
+  assert.doesNotMatch(await get('/notifications',sid),/Mark as read/)
+  assert.equal((await (await database()).read.get('mail',mid)).state,'pending')
+})
