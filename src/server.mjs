@@ -145,6 +145,11 @@ export default async function handler(req, res) {
     if (u.pathname === '/api/site' && u.searchParams.has('__route'))
       u.pathname = '/' + u.searchParams.get('__route').replace(/^\/+/, '')
     u.searchParams.delete('__route')
+    // Hosting-only query parameters must stay out of page links and return URLs.
+    for (const key of [...u.searchParams.keys()]) {
+      if (key.startsWith('_vercel_') || key === 'x-vercel-protection-bypass')
+        u.searchParams.delete(key)
+    }
     const bn = /^\/bn(?:\/|$)/.test(u.pathname)
     const path =
       (bn ? u.pathname.slice(3) : u.pathname).replace(/\/+$/, '') || '/'

@@ -85,8 +85,9 @@ function login(c) {
     business:[l('Business sign in','প্রতিষ্ঠানের লগইন'),l('Invite colleagues and track training across your team.','সহকর্মীদের আমন্ত্রণ জানান এবং প্রশিক্ষণের অগ্রগতি দেখুন।')],
     admin:[l('Admin sign in','অ্যাডমিন লগইন'),l('Manage intakes, applications, teaching access and certificates.','ভর্তি, আবেদন, শিক্ষকের দায়িত্ব ও সনদ পরিচালনা করুন।')]
   })
-  const [title,desc]=modes[target.split('/')[1]] || [l('Sign in','সাইন ইন'),l('Use your email to apply, resume a course or check a decision.','আবেদন, কোর্স ও সিদ্ধান্ত দেখতে ইমেইল দিয়ে প্রবেশ করুন।')]
-  return page(title,section('',`<div class="split formpage lp-login"><div>${kicker('AI4BD  /  Member portal')}<h1>${title}</h1><p>${desc}</p>${entryChoices(c,target)}</div>
+  const workspace = target.split(/[?#]/, 1)[0].split('/')[1]
+  const [title,desc]=modes[workspace] || [l('Sign in','সাইন ইন'),l('Use your email to apply, resume a course or check a decision.','আবেদন, কোর্স ও সিদ্ধান্ত দেখতে ইমেইল দিয়ে প্রবেশ করুন।')]
+  return page(title,section('',`<div class="split formpage lp-login"><div>${kicker('AI4BD  /  Member portal')}<h1>${title}</h1><p>${desc}</p>${entryChoices(c,'/'+workspace)}</div>
     ${panel(l('Email verification','ইমেইল যাচাই'),canSign?local()+body:notReady())}</div>`))
 }
 function newsletter(c, sub) {

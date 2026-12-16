@@ -89,6 +89,12 @@ test('Login choices, private views, direct enrolment, immutable releases and sea
   for(const path of ['/admin/learning','/admin/learning?tab=courses','/admin/learning?tab=companies','/admin/learning?tab=completion','/bn/admin/learning'])
     await get(path,ops)
   await get('/admin/learning',teacher,403)
+  for (const [path,label] of [['student','Student'],['business','Business'],['teaching','Instructor'],['admin','Admin']]){
+    const page=await get('/api/site?__route='+path+'&_vercel_share=test-marker&tab=people')
+    assert.ok(page.includes('<h1>'+label+' sign in</h1>'))
+    assert.doesNotMatch(page,/test-marker/)
+    assert.ok(page.includes('/'+path+'?tab=people'))
+  }
   const cid=await create('open','1')
   await act('lesson',{cid,revision:'0',...lesson},other,403)
   await act('lesson',{cid,revision:'0',...lesson},teacher)
