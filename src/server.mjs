@@ -15,6 +15,7 @@ import { portal } from './portal.mjs'
 import { reminders } from './reminders.mjs'
 import { perform } from './actions.mjs'
 import { frame, page, section, button, empty, esc } from './ui.mjs'
+import { advanceTour, tourStep } from './tour.mjs'
 const migrations = new Map(
   Object.entries({
     '/instructor': '/teaching',
@@ -40,6 +41,7 @@ const oldPages = new Map([
 ])
 const privatePaths = [
   '/login',
+  '/signup',
   '/dashboard',
   '/preferences',
   '/admin',
@@ -202,7 +204,9 @@ export default async function handler(req, res) {
       .split(',')[0]
       .trim()
     if (req.method === 'POST') {
-      const output = await perform(await payload(req), {
+      const data = await payload(req)
+      if (data.action === 'tour') return json(200, advanceTour(data,req,res,live))
+      const output = await perform(data, {
         user,
         session,
         db,
@@ -241,6 +245,7 @@ export default async function handler(req, res) {
     c = {
       bn,
       path,
+      tourStep: tourStep(req),
       params: u.searchParams,
       query: u.search,
       user,
@@ -249,6 +254,7 @@ export default async function handler(req, res) {
       db,
       l,
       private:
+        path.startsWith('/demo/') ||
         privatePaths.includes(path) ||
         path.startsWith('/apply/') ||
         path.startsWith('/workspace/') ||

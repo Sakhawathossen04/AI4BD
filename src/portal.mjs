@@ -60,10 +60,11 @@ const compact = (tag, title, desc, body) =>
   )
 const idField = (id) => hidden('id', id)
 function login(c) {
+  const signup = c.path === '/signup'
   const digits = neonLogin ? 6 : 8
   const { l } = c,
     target =
-      c.path === '/login'
+      signup ? '/student' : c.path === '/login'
         ? c.params.get('next') || '/dashboard'
         : c.path + c.query
   const body =
@@ -77,7 +78,7 @@ function login(c) {
         true,
         'autocomplete="email" placeholder="name@example.com"',
       ),
-      l('Send sign-in code', 'কোড পাঠান'),
+      signup ? l('Send verification code','যাচাই কোড পাঠান') : l('Send sign-in code', 'কোড পাঠান'),
     ) +
     `<div id="verify" hidden>${form('verify', hidden('email', '') + hidden('challenge', '') + field('code', digits+'-digit code', '', 'text', true, `autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{${digits}}" maxlength="${digits}"`) + hidden('next', target), 'Verify & continue')}<button type="button" class="textbutton" data-resend>Change email or resend</button></div>`
   const modes = Object.assign(Object.create(null),{
@@ -87,9 +88,10 @@ function login(c) {
     admin:[l('Admin sign in','অ্যাডমিন লগইন'),l('Manage intakes, applications, teaching access and certificates.','ভর্তি, আবেদন, শিক্ষকের দায়িত্ব ও সনদ পরিচালনা করুন।')]
   })
   const workspace = target.split(/[?#]/, 1)[0].split('/')[1]
-  const [title,desc]=modes[workspace] || [l('Sign in','সাইন ইন'),l('Use your email to apply, resume a course or check a decision.','আবেদন, কোর্স ও সিদ্ধান্ত দেখতে ইমেইল দিয়ে প্রবেশ করুন।')]
-  return page(title,section('',`<div class="split formpage lp-login"><div>${kicker('AI4BD  /  Member portal')}<h1>${title}</h1><p>${desc}</p>${entryChoices(c,'/'+workspace)}</div>
-    ${panel(l('Email verification','ইমেইল যাচাই'),canSign?local()+body:notReady())}</div>`))
+  const demo = workspace==='teaching'?'instructor':modes[workspace]?workspace:'student'
+  const [title,desc]=signup ? [l('Create a student account','শিক্ষার্থী অ্যাকাউন্ট খুলুন'),l('Verify your email to start learning. If you already have an account, the code signs you in.','ইমেইল যাচাই করে শুরু করুন। আগে অ্যাকাউন্ট খুলে থাকলে একই কোড দিয়ে লগইন হবে।')] : modes[workspace] || [l('Sign in','সাইন ইন'),l('Use your email to apply, resume a course or check a decision.','আবেদন, কোর্স ও সিদ্ধান্ত দেখতে ইমেইল দিয়ে প্রবেশ করুন।')]
+  return page(title,section('',`<div class="split formpage lp-login"><div>${kicker('AI4BD  /  Member portal')}<h1>${title}</h1><p>${desc}</p>${signup ? link('/login',l('Already registered? Sign in','লগইন করুন')):link('/signup',l('New student? Create an account','শিক্ষার্থী অ্যাকাউন্ট খুলুন'))}${entryChoices(c,'/'+workspace)}</div>
+    ${panel(l('Email verification','ইমেইল যাচাই'),(canSign?local()+body:notReady())+`<div class="buttons">${link('/demo/'+demo,l('Try a sample workspace','নমুনা পোর্টাল দেখুন'))}${link('/portals',l('All portals','সব পোর্টাল'))}</div>`)}</div>`))
 }
 function newsletter(c, sub) {
   const confirm = c.path === '/preferences',
@@ -462,6 +464,7 @@ export async function portal(c) {
       '/admin',
       '/dashboard',
       '/login',
+      '/signup',
       '/preferences',
       '/application/status',
     ].includes(path) &&

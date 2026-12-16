@@ -239,10 +239,10 @@ export function frame(c, p) {
   const canonical = esc(cfg.site + (bn ? '/bn' : '') + path)
   const body =
     strip +
-    `<header><div class="wrap navbar">${brand}<nav id="mainnav" aria-label="Main">${nav}<a class="mobonly" href="/apply">${apply}</a><a class="mobonly" href="/dashboard">${l('Applicant portal', 'ড্যাশবোর্ড')}</a></nav>
- <div class="tools"><a class="onlyicon" aria-label="Search" href="/search">${icon('search', 20)}</a><a class="lang" data-language href="${langurl}">${bn ? 'EN' : 'বাংলা'}</a><a class="onlyicon account" href="/dashboard" title="${user ? 'Dashboard' : 'Sign in'}" aria-label="${user ? 'Dashboard' : 'Sign in'}">${icon(user ? 'layout-dashboard' : 'user-round')}</a>${button('/apply', apply, 'compact')}<button aria-label="Menu" class="onlyicon mobile" aria-expanded="false" aria-controls="mainnav">${icon('menu', 24)}</button></div></div></header>
+    `<header><div class="wrap navbar">${brand}<nav id="mainnav" aria-label="Main">${nav}<a class="mobonly" href="/portals">${l("Portals","পোর্টাল")}</a><a class="mobonly" href="/apply">${apply}</a><a class="mobonly" href="/dashboard">${l('Applicant portal', 'ড্যাশবোর্ড')}</a></nav>
+ <div class="tools"><a class="onlyicon" aria-label="Search" href="/search">${icon('search', 20)}</a><a class="lang" data-language href="${langurl}">${bn ? 'EN' : 'বাংলা'}</a><a class="onlyicon account" href="${user ? '/dashboard' : '/portals'}">${icon(user ? 'layout-dashboard' : 'user-round')}<span>${user ? l('Dashboard','ড্যাশবোর্ড') : l('Portals','পোর্টাল')}</span></a>${button('/apply', apply, 'compact')}<button aria-label="Menu" class="onlyicon mobile" aria-expanded="false" aria-controls="mainnav">${icon('menu', 24)}</button></div></div></header>
  <main id="main">${bn && path !== '/' ? '<div class="locale-note"><div class="wrap">কিছু তথ্য ও ফর্মের ইংরেজি সংস্করণ দেখানো হচ্ছে।</div></div>' : ''}${p.body}</main>
- <footer><div class="wrap"><div class="footlinks"><div>${brand}<p>${l('AI education, applied research and career development for Bangladesh.', 'বাংলাদেশের জন্য এআই শিক্ষা, গবেষণা ও ক্যারিয়ার উন্নয়ন।')}</p><a href="mailto:${esc(cfg.email)}">${esc(cfg.email)}</a></div>
+ <footer><div class="wrap"><div class="footlinks"><div>${brand}<p>${l('AI education, applied research and career development for Bangladesh.', 'বাংলাদেশের জন্য এআই শিক্ষা, গবেষণা ও ক্যারিয়ার উন্নয়ন।')}</p><a href="/portals">${l("Member portals","সদস্য পোর্টাল")}</a><a href="mailto:${esc(cfg.email)}">${esc(cfg.email)}</a></div>
  ${[
    [l('Explore', 'অন্বেষণ'), [0, 0], [1, 0], [2, 0], [2, 3], [2, 4]],
    [l('Connect', 'যোগাযোগ'), [2, 1], [3, 0], [3, 4], [3, 6], [4, 7]],

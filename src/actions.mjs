@@ -161,6 +161,10 @@ export async function perform(d, c) {
         return false
       }
       await db.del('otp', id)
+      const accountId = hash(email)
+      if (!(await db.get('account', accountId))) {
+        await db.set('account', accountId, { verifiedAt: Date.now() }, email)
+      }
       if (session) await db.del('session', hash(session))
       await db.set(
         'session',

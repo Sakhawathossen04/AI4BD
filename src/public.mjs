@@ -40,6 +40,7 @@ const FAQs = (c, topic = '') =>
         `<details><summary>${esc(locate(q, c.bn).title)} ${icon('plus')}</summary><p>${esc((c.bn && q.bnAnswer) || q.answer)}</p></details>`,
     )
     .join('')}</div>`
+import { portalCards, portalIndex, guidedTour } from './tour.mjs'
 const by = (c, k) => c.cat.items.filter((x) => x.type === k)
 function home(c) {
   const { l } = c
@@ -100,6 +101,7 @@ function home(c) {
     ),
     left +
       divisions +
+      section(l('Member portals','সদস্য পোর্টাল'),portalCards(c),link('/portals',l('All portals','সব পোর্টাল'))) +
       (open.length
         ? section(
             l('Intake calendar', 'ব্যাচের সময়সূচি'),
@@ -1000,6 +1002,7 @@ function contactPage(c) {
   )
 }
 export const knownPaths = [
+  '/portals',
   '/',
   '/apply',
   '/programs',
@@ -1018,6 +1021,8 @@ export const knownPaths = [
 export async function publicView(c) {
   const { path, l, params, cat } = c
   if (path === '/') return home(c)
+  if (path === '/portals') return portalIndex(c)
+  if (path.startsWith('/demo/')) return guidedTour(c)
   if (path === '/programs') return programmes(c)
   if (path === '/programs/compare') return compare(c)
   if (path === '/research') return research(c)
