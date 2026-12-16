@@ -237,7 +237,8 @@ export function frame(c, p) {
       : ''
   const index = cfg.index && cfg.site && !c.private && !p.status
   const canonical = esc(cfg.site + (bn ? '/bn' : '') + path)
-  const body =
+  const body = c.member ?
+    `<header class="member-header"><div class="wrap navbar">${brand}<div class="member-id"><span>${esc(user)}</span><a data-language href="${langurl}">${bn?'EN':'বাংলা'}</a></div></div></header><main id="main">${p.body}</main>` :
     strip +
     `<header><div class="wrap navbar">${brand}<nav id="mainnav" aria-label="Main">${nav}<a class="mobonly" href="/portals">${l("Portals","পোর্টাল")}</a><a class="mobonly" href="/apply">${apply}</a><a class="mobonly" href="/dashboard">${l('Applicant portal', 'ড্যাশবোর্ড')}</a></nav>
  <div class="tools"><a class="onlyicon" aria-label="Search" href="/search">${icon('search', 20)}</a><a class="lang" data-language href="${langurl}">${bn ? 'EN' : 'বাংলা'}</a><a class="onlyicon account" aria-label="${user ? l('My dashboard','আমার ড্যাশবোর্ড') : l('Sign in or create an account','লগইন অথবা নিবন্ধন')}" href="${user ? '/dashboard' : '/portals'}">${icon(user ? 'layout-dashboard' : 'user-round')}<span>${user ? l('Dashboard','ড্যাশবোর্ড') : l('Sign in','লগইন')}</span></a>${button('/apply', apply, 'compact')}<button aria-label="Menu" class="onlyicon mobile" aria-expanded="false" aria-controls="mainnav">${icon('menu', 24)}</button></div></div></header>

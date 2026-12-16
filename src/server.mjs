@@ -17,6 +17,7 @@ import { publicView, knownPaths } from './public.mjs'
 import { portal } from './portal.mjs'
 import { reminders } from './reminders.mjs'
 import { perform } from './actions.mjs'
+import {memberShell} from './member-shell.mjs'
 import { frame, page, section, button, empty, esc } from './ui.mjs'
 import { advanceTour, tourStep } from './tour.mjs'
 const migrations = new Map(
@@ -46,6 +47,9 @@ const privatePaths = [
   '/login',
   '/signup',
   '/notifications',
+  '/account/profile',
+  '/account/security',
+  '/forgot-password',
   '/dashboard',
   '/preferences',
   '/admin',
@@ -224,10 +228,13 @@ export default async function handler(req, res) {
     )
       .split(',')[0]
       .trim()
+    const onboarding=!!(user && acc.onboarding)
     if (req.method === 'POST') {
       const data = await payload(req)
+      if(onboarding)check(['details','logout','logoutAll'].includes(data.action),'Complete your profile first.',403)
       if (data.action === 'tour') return json(200, advanceTour(data,req,res,live))
       const output = await perform(data, {
+        onboarding,
         user,
         session,
         db,
@@ -245,6 +252,10 @@ export default async function handler(req, res) {
         delete output.cookie
       }
       return json(200, output)
+    }
+    if(onboarding && !['/account/profile','/privacy','/terms'].includes(path)){
+      res.writeHead(303,{Location:(bn?'/bn':'')+'/account/profile'})
+      return res.end()
     }
     const [cat, role] = await Promise.all([catalog(db), roleFor(db, user)])
     if (path === '/sitemap.xml') {
@@ -266,6 +277,7 @@ export default async function handler(req, res) {
     c = {
       bn,
       path,
+      onboarding,
       tourStep: tourStep(req),
       params: u.searchParams,
       query: u.search,
@@ -313,6 +325,7 @@ export default async function handler(req, res) {
             : ''
       if (event) await write((tx) => tx.count(event)).catch(() => {})
     }
+    await memberShell(c,p)
     return send(p.status || 200, frame(c, p))
   } catch (err) {
     const status = err instanceof HTTPError ? err.status : 500

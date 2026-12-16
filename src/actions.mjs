@@ -1,7 +1,6 @@
 import {
   cfg,
   canSign,
-  neonLogin,
   enabled,
   practice,
   canMail,
@@ -9,10 +8,8 @@ import {
   hash,
   ref,
   token,
-  otp,
   write,
   notify,
-  deliver,
   flush,
   HTTPError,
 } from './db.mjs'
@@ -30,7 +27,7 @@ import {
   partnerTicket,
 } from './catalog.mjs'
 import { assist } from './assistant.mjs'
-import { sendNeonCode, verifyNeonCode } from './neon-login.mjs'
+import { authenticate, memberDetails } from './identity.mjs'
 import { learningAction } from './learning-actions.mjs'
 import { admit, project, notice } from './learning.mjs'
 function mail(v) {
@@ -110,88 +107,8 @@ export async function perform(d, c) {
   const opt = (k, n) => val(k, n, false)
   const consent = () =>
     check(d.consent === 'yes', 'Confirm your consent before submitting.')
-  if (action === 'code' || action === 'verify') {
-    check(
-      canSign,
-      'Account services are not configured. Contact the programme team.',
-      503,
-    )
-    const email = mail(d.email)
-    if (action === 'code') {
-      const code = otp(),
-        id = token(18)
-      const name = d.intent === 'signup' ? val('name', 110) : ''
-      const onboarding = name ? {name} : {}
-      await write(async (db) => {
-        await db.cleanup()
-        await quota(db, 'otp:' + email, 5, 600000)
-        await quota(db, 'send:' + ip, 40, 600000)
-        // Only the newest challenge is valid for this email.
-        for (const old of await db.list('otp', email)) await db.del('otp', old.id)
-        await db.set(
-          'otp',
-          id,
-          neonLogin
-            ? { ...onboarding, provider: 'neon', expires: Date.now() + 300000, tries: 0 }
-            : { ...onboarding, digest: hash(id + code), expires: Date.now() + 600000, tries: 0 },
-          email,
-        )
-      })
-      try {
-        if (neonLogin) await sendNeonCode(email)
-        else await deliver(
-          email,
-          'Your AI4BD sign-in code',
-          'Use ' + code + ' within ten minutes to sign in. If you did not request it, ignore this email.',
-          id,
-        )
-      } catch (error) {
-        await write(db => db.del('otp', id))
-        throw error
-      }
-      return {
-        ok: true,
-        challenge: id,
-        ...(practice && !canMail ? { devCode: code } : {}),
-      }
-    }
-    const id = val('challenge', 40),
-      sid = token(32)
-    if (neonLogin) await verifyNeonCode(id, email, val('code', 12))
-    const success = await write(async (db) => {
-      const r = await db.get('otp', id)
-      if (!r || r.owner !== email || Date.now() >= r.expires)
-        return false
-      if (neonLogin ? r.provider !== 'neon' : r.provider || r.tries >= 5) return false
-      if (!neonLogin && hash(id + val('code', 12)) !== r.digest) {
-        await db.set('otp', id, { ...r, tries: r.tries + 1 })
-        return false
-      }
-      await db.del('otp', id)
-      const accountId = hash(email)
-      const account = await db.get('account', accountId)
-      await db.set('account', accountId, {
-        verifiedAt: account?.verifiedAt || Date.now(), lastLogin: Date.now(),
-      }, email)
-      if (!account && r.name && !(await db.get('profile', accountId))) {
-        await db.set('profile', accountId, {name: r.name, share: false, bio:'', url:''}, email)
-      }
-      if (session) await db.del('session', hash(session))
-      await db.set(
-        'session',
-        hash(sid),
-        { expires: Date.now() + 604800000 },
-        email,
-      )
-      return true
-    })
-    check(
-      success,
-      'Code incorrect or expired. Request another code if needed.',
-      401,
-    )
-    return { ...go('/dashboard'), cookie: sid }
-  }
+  if (['code','verify','password'].includes(action))
+    return authenticate(d,c,mail(d.email),quota)
   if (action==='assist.lesson'||action==='assist.draft')
     return assist(d,{user,val,quota})
   if (action === 'logoutAll') {
@@ -318,12 +235,27 @@ export async function perform(d, c) {
       await db.del('subscriber', hash(user))
       return go('/preferences')
     }
+    if (action === 'details') {
+      const {name,...contact} = memberDetails(d)
+      if(c.onboarding){
+        const row=await db.get('session',hash(session))
+        check(row?.owner===user && row.onboarding && row.expires>Date.now(),'Please sign in again.',401)
+        check(!await db.get('account',hash(user)),'Already registered. Sign out and sign in again.',409)
+        await db.set('account',hash(user),{verifiedAt:row.changed,lastLogin:Date.now()},user)
+        await db.set('session',row.id,{onboarding:false,expires:Date.now()+604800000,method:'signup'},user)
+      }
+      const profile = await db.get('profile',hash(user))
+      await db.set('profile',hash(user),{share:false,bio:'',url:'',...profile,name},user)
+      await db.set('contact',hash(user),contact,user)
+      return go(c.onboarding?'/dashboard':'/account/profile?saved=1')
+    }
     if (action === 'profile') {
+      const existing = await db.get('profile', hash(user))
       await db.set(
         'profile',
         hash(user),
         {
-          name: val('name', 110),
+          name: existing?.name || val('name', 110),
           bio: val('bio', 1500),
           url: url(opt('url', 800)),
           share: d.share === 'yes',

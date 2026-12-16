@@ -1,3 +1,4 @@
+import {memberFields,verifyBlock,profilePage,security} from './account-ui.mjs'
 import { cfg, canSign, canMail, neonLogin, practice, hash, check } from './db.mjs'
 import {
   locate,
@@ -34,7 +35,7 @@ import {
   details,
 } from './ui.mjs'
 import { staff } from './staff.mjs'
-import { learningPage, hubLinks, learningRoute, entryChoices } from './learning-ui.mjs'
+import { learningPage, learningRoute, entryChoices } from './learning-ui.mjs'
 import { project } from './learning.mjs'
 const notReady = () =>
   note(
@@ -61,27 +62,24 @@ const compact = (tag, title, desc, body) =>
 const idField = (id) => hidden('id', id)
 function login(c) {
   const signup = c.path === '/signup'
-  const digits = neonLogin ? 6 : 8
-  const { l } = c,
-    target =
-      signup ? '/student' : c.path === '/login'
-        ? c.params.get('next') || '/dashboard'
-        : c.path + c.query
-  const codeForm = form('code',
-    (signup ? hidden('intent','signup') +
-      field('name',l('Full name','পুরো নাম'),'','text',true,'autocomplete="name" maxlength="110"') : '') +
-    field('email',l('Email address','ইমেইল'),'','email',true,
-      'autocomplete="email" placeholder="name@example.com" maxlength="254"'),
-    signup ? l('Send verification code','যাচাই কোড পাঠান') : l('Send sign-in code','লগইন কোড পাঠান'))
-  const verifyForm = form('verify',
-    hidden('email','') + hidden('challenge','') +
-    field('code', l(digits+'-digit code',digits+' অঙ্কের কোড'),'','text',true,
-      `autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{${digits}}" maxlength="${digits}"`) +
-    hidden('next',target),
-    signup ? l('Verify & create account','যাচাই করে অ্যাকাউন্ট খুলুন') : l('Verify & sign in','যাচাই করে লগইন করুন'))
-  const body = codeForm + `<div id="verify" hidden><p data-instructions></p>${verifyForm}
-    <div class="auth-options"><button type="button" class="textbutton" data-resend>${l('Resend code','নতুন কোড পাঠান')}</button>
-    <button type="button" class="textbutton" data-change-email>${l('Change email','ইমেইল পরিবর্তন')}</button></div></div>`
+  const {l}=c
+  const params=new URLSearchParams(c.params)
+  const password=!signup && params.get('method')==='password'
+  params.delete('method')
+  params.delete('updated')
+  const query=params.size?'?'+params:''
+  const target=signup?'/dashboard':c.path==='/login'?params.get('next')||'/dashboard':c.path+query
+  const methodLink=method=>c.path+query+(method==='password'?(query?'&':'?')+'method=password':'')
+  const methods=signup?'':`<div class="auth-methods">
+    <a href="${esc(methodLink('code'))}" ${!password?'aria-current="page"':''}>${l('Email code','ইমেইল কোড')}</a>
+    <a href="${esc(methodLink('password'))}" ${password?'aria-current="page"':''}>${l('Password','পাসওয়ার্ড')}</a></div>`
+  const codeForm=form(password?'password':'code',
+    signup?hidden('intent','signup')+memberFields(c)+'<small>'+l('Read how we use your details in our','তথ্য ব্যবহারের নিয়ম')+' <a href="/privacy">Privacy notice</a>.</small>':
+    field('email',l('Email address','ইমেইল'),'','email',true,'autocomplete="username" placeholder="name@example.com" maxlength="254"')+
+    (password?field('password',l('Password','পাসওয়ার্ড'),'','password',true,'autocomplete="current-password" maxlength="256"')+hidden('next',target):''),
+    signup?l('Send verification code','যাচাই কোড পাঠান'):password?l('Sign in','লগইন করুন'):l('Send sign-in code','লগইন কোড পাঠান'))
+  const body=codeForm+verifyBlock(c,target,signup?l('Verify & create account','যাচাই করে অ্যাকাউন্ট খুলুন'):l('Verify & sign in','যাচাই করে লগইন করুন'))+
+    (password?link('/forgot-password',l('Forgot password?','পাসওয়ার্ড ভুলে গেছেন?')):'')
   const modes = Object.assign(Object.create(null),{
     student:[l('Student sign in','শিক্ষার্থী লগইন'),l('Resume lessons, submit a project or accept your course invitation.','পাঠ চালিয়ে যান, প্রকল্প জমা দিন অথবা আমন্ত্রণ গ্রহণ করুন।')],
     teaching:[l('Instructor sign in','শিক্ষক লগইন'),l('Prepare course materials, review written answers and follow your learners.','পাঠ সাজান, উত্তর মূল্যায়ন করুন এবং শিক্ষার্থীদের অগ্রগতি দেখুন।')],
@@ -93,18 +91,21 @@ function login(c) {
   const [title,desc]=signup ? [l('Create a student account','শিক্ষার্থী অ্যাকাউন্ট খুলুন'),l('Verify your email to start learning. If you already have an account, the code signs you in.','ইমেইল যাচাই করে শুরু করুন। আগে অ্যাকাউন্ট খুলে থাকলে একই কোড দিয়ে লগইন হবে।')] : modes[workspace] || [l('Sign in','সাইন ইন'),l('Use your email to apply, resume a course or check a decision.','আবেদন, কোর্স ও সিদ্ধান্ত দেখতে ইমেইল দিয়ে প্রবেশ করুন।')]
   const other = signup ? link('/login',l('Already registered? Sign in','অ্যাকাউন্ট আছে? লগইন করুন')) :
     link('/signup',l('New student? Create an account','নতুন শিক্ষার্থী? অ্যাকাউন্ট খুলুন'))
-  const steps = signup ? `<ol class="account-steps"><li>${l('Enter your name and email.','নাম ও ইমেইল দিন।')}</li>
+  const steps = signup ? `<ol class="account-steps"><li>${l('Tell us about yourself.','আপনার পরিচয় দিন।')}</li>
       <li>${l('Enter the code from your inbox.','ইমেইলে পাওয়া কোড লিখুন।')}</li>
-      <li>${l('Open your personal learning dashboard.','আপনার কোর্স ড্যাশবোর্ড খুলুন।')}</li></ol>` : entryChoices(c,'/'+workspace)
+      <li>${l('Set an optional password in Security.','নিরাপত্তা পেজে চাইলে পাসওয়ার্ড দিন।')}</li></ol>` : entryChoices(c,'/'+workspace)
   const access = canSign ? local() + body : notReady()
   return page(title,section('',`<div class="split formpage lp-login">
     <div>${kicker('AI4BD  /  '+l('Member portal','সদস্য পোর্টাল'))}<h1>${title}</h1><p>${desc}</p>${steps}</div>
-    <div>${panel(l('Email verification','ইমেইল যাচাই'),
-      `<p class="auth-hint">${l('Use a one-time email code. No password required.','ইমেইলে পাঠানো একবারের কোড ব্যবহার করুন। পাসওয়ার্ড প্রয়োজন নেই।')}</p>${access}
+    <div>${panel(signup?l('Your details','আপনার তথ্য'):password?l('Password sign in','পাসওয়ার্ড লগইন'):l('Email verification','ইমেইল যাচাই'),
+      methods+(c.params.get('updated')==='1'?note('Password saved. Sign in again.'): '')+
+      `<p class="auth-hint">${signup?l('We will verify your email before saving your profile.','প্রোফাইল সংরক্ষণের আগে ইমেইল যাচাই হবে।'):password?
+        l('Use the password you set in Security.','নিরাপত্তা পেজে সেট করা পাসওয়ার্ড দিন।'):
+        l('Use a one-time code. If two-step verification is on, choose Password first.','দুই ধাপ চালু থাকলে আগে পাসওয়ার্ড বেছে নিন।')}</p>${access}
       <div class="auth-switch">${other}</div>`)}
       <div class="auth-options">${link('/portals',l('All portals','সব পোর্টাল'))}
         ${link('/demo/'+demo,l('Try a sample workspace','নমুনা পোর্টাল দেখুন'))}</div>
-    </div></div>`,'','auth-section'))
+    </div></div>`,'',signup?'auth-section registration':'auth-section'))
 
 }
 async function notifications(c) {
@@ -115,7 +116,7 @@ async function notifications(c) {
       '<small>'+esc(when(m.created || m.changed))+' · '+(seen.has(m.id)?'Read':'New')+'</small>'+
       '<p class="notice-body">'+esc(m.body)+'</p>'+
       (seen.has(m.id)?'':form('readNotice',idField(m.id),'Mark as read','mini')))).join('')
-  return page('Notifications',section('',`<div class="line"><h1>${c.l('Notifications','বার্তা')}</h1>${link('/dashboard','Dashboard')}</div>
+  return page('Notifications',section('',`<div class="line"><h1>${c.l('Notifications','বার্তা')}</h1></div>
     <p>Latest course, invitation and application updates for your verified email.</p>
     ${cards || empty('No notifications yet','Your updates will appear here.',link('/student','My learning'))}`))
 }
@@ -158,7 +159,7 @@ function newsletter(c, sub) {
 }
 function wizard(c, cohort, old) {
   const { l } = c
-  if (old && old.status !== 'draft')
+  if (old?.status && old.status !== 'draft')
     return compact(
       'Admissions',
       'Application already recorded',
@@ -278,23 +279,20 @@ function applicationCard(a, c) {
  ${a.status === 'offered' ? `<div class="buttons">${form('respond', idField(a.id) + hidden('status', 'accepted'), 'Accept offer', 'confirm') + form('respond', idField(a.id) + hidden('status', 'declined'), 'Decline', 'confirm')}</div>` : transitions[a.status] ? form('respond', idField(a.id) + hidden('status', 'withdrawn'), 'Withdraw application', 'secondary-form confirm') : ''}</article>`
 }
 async function dashboard(c) {
-  const [apps, bookings, p, requests, sessions] = await Promise.all(
-    ['application', 'booking', 'profile', 'ticket', 'session'].map((k) =>
-      c.db.list(k, c.user),
-    ),
-  )
-  const profile = p[0] || {}
-  return page(
-    'Dashboard',
-    section(
-      '',
-      `<div class="line">${kicker(c.user)}${form('logout', '', 'Sign out', 'mini')}</div><h1>${c.l('My dashboard', 'আমার ড্যাশবোর্ড')}</h1>
- ${profile.name ? '<p>'+esc(c.l('Welcome, ','স্বাগতম, ')+profile.name)+'</p>':''}
- <div class="buttons">${!['student','instructor'].includes(c.role) ? button('/admin', 'Staff workspace') : ''}${button('/apply', 'Applications', 'outline') + button('/preferences', 'Email preferences', 'outline')}</div>`,
-    ) +
-      await hubLinks(c) + section('',details('Account and devices',
-        '<p>Active sessions: '+sessions.filter(s=>s.expires>Date.now()).length+'</p>'+
-        form('logoutAll','','Sign out on all devices','mini confirm'))) + section(
+  const [apps, bookings, profiles, requests, courses, credential, invitations] = await Promise.all([
+    ...['application','booking','profile','ticket','enrol'].map(k=>c.db.list(k,c.user)),
+    c.db.get('credential',hash(c.user)),c.db.list('seat')
+  ])
+  const profile=profiles[0]||{}
+  const invited=invitations.filter(s=>s.email===c.user&&s.status==='Invited').length
+  const stats=[[c.l('Applications','আবেদন'),apps.length],[c.l('Enrolments','কোর্স'),courses.filter(e=>!e.removed).length],[c.l('Bookings','বুকিং'),bookings.length]]
+  return page('Dashboard',section('',
+    `<div class="line"><div>${kicker(profile.name?c.l('Welcome, ','স্বাগতম, ')+profile.name:'AI4BD')}
+    <h1>${c.l('My dashboard','আমার ড্যাশবোর্ড')}</h1></div>${apps.length?button('/apply','New application'):''}</div>
+    <div class="lp-stats overview">${stats.map(([label,count])=>'<div><b>'+count+'</b><span>'+label+'</span></div>').join('')}</div>
+    ${invited?link('/student',invited+' invitation(s) awaiting your reply'):''}
+    ${!credential?'<p class="hint-line">'+c.l('Prefer signing in with a password? Set one under Security.','পাসওয়ার্ড দিয়ে লগইন করতে চাইলে নিরাপত্তা পেজে সেট করুন।')+'</p>':''}`
+    ) + section(
         'Applications',
         apps.length
           ? grid(apps.map((a) => applicationCard(a, c)).join(''), 2)
@@ -338,42 +336,10 @@ async function dashboard(c) {
               2,
             ),
           )
-        : '') +
-      section(
-        'Your professional profile',
-        form(
-          'profile',
-          fields(
-            field('name', 'Name', profile.name) +
-              field(
-                'url',
-                'Public portfolio (optional)',
-                profile.url,
-                'url',
-                false,
-              ),
-          ) +
-            field(
-              'bio',
-              'Professional summary',
-              profile.bio,
-              'area',
-              true,
-              'maxlength="1500"',
-            ) +
-            tick(
-              'share',
-              'Let AI4BD’s partnerships team view this profile to arrange employer introductions. I can withdraw permission here.',
-              profile.share,
-            ),
-          'Save preferences',
-          'panel',
-        ),
-        '',
-        'soft',
-      ),
+        : ''),
   )
 }
+
 async function workspace(c) {
   const { db, role, user, cat } = c
   const key = c.path.split('/').pop()
@@ -481,6 +447,11 @@ async function workspace(c) {
 }
 export async function portal(c) {
   const { path, user } = c
+  if(path==='/forgot-password')return security(c,true)
+  if(path==='/account/profile'||path==='/account/security'){
+    if(!user)return login(c)
+    return path.endsWith('profile')?profilePage(c):security(c)
+  }
   if(learningRoute(path)){
     c.private=true
     if(!user && !path.startsWith('/verify/'))return login(c)
@@ -518,7 +489,8 @@ export async function portal(c) {
         'Applications are currently ' + t.state.toLowerCase() + '.',
         panel('Next step', link('/apply', 'Other intakes')),
       )
-    return wizard(c, t, await c.db.get('application', hash(user + '|' + t.id)))
+    const [draft,profile,contact]=await Promise.all([c.db.get('application',hash(user+'|'+t.id)),c.db.get('profile',hash(user)),c.db.get('contact',hash(user))])
+    return wizard(c,t,draft||{name:profile?.name,school:contact?.institution})
   }
   return dashboard(c)
 }

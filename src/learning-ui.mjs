@@ -31,18 +31,6 @@ const days=(value=0,max=3650)=>field('days','Access days'+(max===3650?' · 0 for
 const quantity=()=>field('capacity','Seats',25,'number',true,'min="1" max="10000"')
 const list=async (rows,fn)=>(await Promise.all(rows.map(fn))).join('')
 const status=(s,e)=>e.removed?'Removed':!active(e)?'Expired':s.certificate?.valid?'Certified':ready(s)?'Ready for approval':'In progress'
-function nav(c,flags){
-  const l=c.l
-  return [
-    ['/dashboard',l('My dashboard','ড্যাশবোর্ড')],
-    ['/student',l('My learning','আমার কোর্স')],
-    [certPath,l('Certificates','সনদ')],
-    ['/notifications',l('Notifications','বার্তা')],
-    ...(flags.teaching?[['/teaching',l('Teaching','শিক্ষক')]]:[]),
-    ...(flags.business?[['/business',l('Business','প্রতিষ্ঠান')]]:[]),
-    ...(flags.director?[[admin,l('Administration','পরিচালনা')]]:[])
-  ].map(([p,t])=>[p,t,p])
-}
 export function entryChoices(c,target){
   const l=c.l
   return `<div class="lp-choices"><strong>${l('Choose your workspace','পোর্টাল বেছে নিন')}</strong>${tabs([
@@ -50,18 +38,8 @@ export function entryChoices(c,target){
     ['/business',l('Business customer','প্রতিষ্ঠান'),'/business'],['/admin',l('Admin','অ্যাডমিন'),'/admin']
   ],target==='/dashboard'?'/student':target)}<small>${l('Use your registered email. Staff and team access must be assigned by AI4BD.','নিবন্ধিত ইমেইল ব্যবহার করুন। দায়িত্ব অনুযায়ী প্রবেশাধিকার দেওয়া হয়।')}</small></div>`
 }
-export async function hubLinks(c){
-  const flags=await entrances(c.db,c.user,c.role)
-  const entries=(await c.db.list('enrol',c.user)).filter(e=>!e.removed)
-  const invites=(await c.db.list('seat')).filter(s=>s.email===c.user&&s.status==='Invited')
-  return '<div class="wrap lp lp-hub">'+tabs(nav(c,flags),'/dashboard')+
-    (invites.length?link('/student',invites.length+' course invitation(s)'):'')+
-    (entries.length?await courseCards(c,entries):'')+'</div>'
-}
 function layout(c,label,heading,description,body,variant=''){
-  const current=nav(c,c.flags).find(([p])=>c.path===p||(c.path.startsWith(p+'/')&&p!=='/dashboard'))?.[0]
   return page(heading,`<div class="lp lp-page ${variant}"><div class="wrap">
-    <div class="lp-bar">${tabs(nav(c,c.flags),current)}${form('logout','',c.l('Sign out','সাইন আউট'),'mini')}</div>
     <div class="lp-hero"><div>${kicker(label)}<h1>${esc(heading)}</h1>${escp(description)}</div><div class="lp-orbit" aria-hidden="true"><i></i><i></i><i></i></div></div>
     ${body}</div></div>`)
 }
@@ -151,7 +129,7 @@ async function classroom(c,eid,lessonId) {
   const project=e.app?panel('Research & project evidence',s.stages.map(stage=>line(title(stage),pill(s.evidence.find(w=>w.stage===stage)?.status||'Pending'))).join('')+link('/workspace/'+e.reference,'Submissions & mentor feedback')):''
   return layout(c,e.app?'Programme learning':'Course',s.release.title,
     'Edition '+s.release.version+' · '+(e.expires?'Access until ':'')+accessTime(e)+(course.due?' · Target '+when(course.due):''),
-    tray(link('/student','All courses')+link(certPath,'My certificates'))+
+    
     (notices.length?details('Course notices ('+notices.length+')',notices.map(n=>title(n.subject,escp(n.body))).join('')):'')+
     (active(e)?'<div class="lp-room">'+aside+'<div>'+reading+project+'</div></div>':
       panel('Access expired',meter(s)+escp('Your record is preserved. Contact your coordinator for assistance.'))),'lp-navy')
@@ -254,7 +232,7 @@ async function teaching(c,id){
       panel('Published notices',history.map(n=>details(n.subject,escp(n.body)+escp(day(n.changed)+' · '+n.count+' recipients'))).join('')||noRows('No notices sent.'))+'</div>')
   }
   return layout(c,'Instructor studio  /  '+k.mode,k.title,k.lessons.length+' lessons · '+members.length+' enrolled · '+(k.instructor||'Director managed'),
-    tray(link('/teaching','All courses'))+subtabs(courseUrl(id),options,tab)+body,'lp-green')
+    subtabs(courseUrl(id),options,tab)+body,'lp-green')
 }
 async function administration(c){
   check(c.flags.director,'Director access required.',403)
@@ -306,7 +284,7 @@ async function administration(c){
     })||noRows('No enrolments yet.'))
   }
   return layout(c,'Administration',c.l('Learning operations','কোর্স পরিচালনা'),'Manage teaching access, admissions, training seats and completion.',
-    tray(link('/admin','Staff workspace')+link('/admin?tab=intakes','Intakes')+link('/teaching','Teaching studio'))+
+    
     subtabs(admin,options,tab)+body)
 }
 function download(cert){
@@ -374,7 +352,7 @@ async function business(c,id){
   }).join('')
   const shared=live.filter(r=>r.certificate).length
   return layout(c,'Business workspace',org.name,(await db.get('release',k.published)).title,
-    tray(link('/business','All teams'))+
+    
     boxes([['Available seats',capacity],['Invitations pending',live.filter(s=>s.status==='Invited').length],['Completed',live.filter(s=>s.percent===100).length],['Shared certificates',shared]])+
     confirm+cols(panel('Team progress',tray(`<button class="btn outline compact" data-csv="${esc(csv)}" type="button">Export CSV</button>`+(shared?'<button class="btn compact" data-archive type="button">Certificate ZIP</button>':''))+
       (report||noRows('Invite your first team member to start tracking progress.'))),

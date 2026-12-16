@@ -73,3 +73,9 @@ Programme and research content support Bangla fields. Some operational screens a
 
 The database stores versioned records for drafts and milestones with keys for type, ID, owner and change time. Administrative lists and reporting use bounded in-memory filtering. This suits an initial cohort programme. Before large-volume admissions, benchmark the workload, move filters and aggregates to indexed database queries, and introduce pagination for staff lists. See the QA guide for validation boundaries.
 
+
+## Account and workspace release
+
+New registrations use /signup and a verified email address. A new unassigned user entering through production sign-in receives a restricted 30-minute profile completion session. Existing accounts retain their access. Occupation and other profile fields never grant staff rights. A verified user can add or rotate a password under /account/security after a fresh email code. Passwords are hashed using salted scrypt. A password change ends all sessions. Recovery at /forgot-password preserves the two-step preference. Staff, instructors and business managers with passwords must also enter an email code. Protect the associated inbox, which also controls recovery.
+
+Sign in at /login?method=password or switch method on a workspace sign-in page. The left menu is generated from actual assignments. Update personal details under /account/profile. Manage applications at /admin?tab=reviews and training at /admin/learning. Read-only sample_case records are separate from applications, never graded or counted. Run npm run demo for isolated examples. This demo intentionally allows quick email-only entry for test identities. Run npm run build, npm test and python3 tests/demo_journey.py (requires lxml) before release. Production secrets belong only in the hosting environment.

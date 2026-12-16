@@ -13,6 +13,8 @@ Object.assign(process.env,{NODE_ENV:'test',ADMIN_EMAIL:admin,DATABASE_URL:'',DB_
 const {perform}=await import('../src/actions.mjs')
 const {database,hash}=await import('../src/db.mjs')
 const db=(await database()).read
+for(const [id,name,programme,status] of [["EX-01","Asha Example","AI Product","submitted"],["EX-02","Rafi Example","AI & Machine Learning","review"],["EX-03","Mina Example","Research Fellowship","accepted"]])
+  await db.set('sample_case',id,{name,programme,status},'sample')
 const send=(user,action,fields={})=>perform({action,...fields},{user,db,ip:'local-demo'})
 const act=(user,action,fields={})=>send(user,'lms.'+action,fields)
 async function course(mode,title,summary){

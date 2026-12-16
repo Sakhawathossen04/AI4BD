@@ -1153,7 +1153,7 @@ export async function publicView(c) {
       ? [
           [
             'Information you provide',
-            'We store your email for sign-in. Applications include profile information, choices, links, responses, status and review history. Project workspaces hold submitted links, summaries and feedback. We record booking, newsletter and enquiry details separately.',
+            'We store your email for sign-in. Your personal account includes your name, contact number, country, current status, institution if supplied and primary interest. Your phone is private and is not a verified sign-in method. Optional passwords are stored as salted hashes. Applications include profile information, choices, links, responses, status and review history. Project workspaces hold submitted links, summaries and feedback. We record booking, newsletter and enquiry details separately.',
           ],
           [
             'Access and use',

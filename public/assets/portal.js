@@ -116,3 +116,16 @@
     }
   }
 }
+
+{
+  const toggle=document.querySelector('[data-rail-toggle]')
+  if(toggle){
+    toggle.onclick=()=>toggle.setAttribute('aria-expanded',String(toggle.getAttribute('aria-expanded')!=='true'))
+    toggle.parentElement.addEventListener('keydown',e=>{
+      if(e.key==='Escape' && toggle.getAttribute('aria-expanded')==='true'){
+        toggle.setAttribute('aria-expanded','false')
+        toggle.focus()
+      }
+    })
+  }
+}

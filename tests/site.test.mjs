@@ -476,7 +476,7 @@ test('Verified signup creates one private profile and resend replaces the old ch
   const page=await get('/signup')
   assert.match(page,/name="intent" value="signup"/)
   assert.match(page,/autocomplete="name"/)
-  const request = {action:'code',intent:'signup',email,name:'New Fellow',role:'admin'}
+  const request = {action:'code',intent:'signup',email,name:'New Fellow',phone:'+880 1712345678',country:'Bangladesh',occupation:'Student',institution:'Example University',interest:'AI Product',role:'admin'}
   const old = await post(request)
   const fresh = await post(request)
   const verify = ({challenge,devCode}) => ({action:'verify',email,challenge,code:devCode})
@@ -488,7 +488,7 @@ test('Verified signup creates one private profile and resend replaces the old ch
   await get('/admin',sid,403)
   const second = await post(verify(await post({...request,name:'Overwritten'})))
   assert.equal((await db.get('profile',hash(email))).name,'New Fellow')
-  assert.match(await get('/dashboard',sid),/Active sessions: 2/)
+  assert.match(await get('/account/security',sid),/Active sessions: 2/)
   await post({action:'logoutAll'},second.sid)
   for (const s of [sid,second.sid]) assert.match(await get('/student',s),/Student sign in/)
 })
@@ -526,4 +526,75 @@ test('Account navigation separates sign-in, new registration and authenticated d
   assert.doesNotMatch(await get('/portals',cookie),/Create an account/)
   assert.match(await get('/signup',cookie),/My dashboard/)
   assert.match(await get('/bn/login'),/লগইন কোড পাঠান/)
+})
+
+test('Verified profile validation, password setup, second step and recovery', async()=>{
+  const email='auth-methods@example.test', db=(await database()).read
+  const signup={action:'code',intent:'signup',email,name:'Example Member',phone:'+880 1712345678',country:'Bangladesh',occupation:'Student',institution:'Example College',interest:'AI Product'}
+  await post({...signup,institution:''},'',400)
+  await post({...signup,phone:'017'},'',400)
+  const answer=({challenge,devCode})=>({action:'verify',email,challenge,code:devCode})
+  const {sid}=await post(answer(await post(signup)))
+  assert.match(await get('/account/profile',sid),/Example College/)
+  assert.match(await get('/account/security',sid),/Set a password/)
+  assert.doesNotMatch(await get('/dashboard',sid),/href="\/admin"/)
+  await post({...signup,action:'details',occupation:'Educator',institution:''},sid)
+  await get('/admin',sid,403)
+  assert.equal((await db.get('contact',hash(email))).phone,'+8801712345678')
+  const set=answer(await post({action:'code',intent:'security',email},sid))
+  const password='local testing long passphrase'
+  const change={...set,step:'yes',newPassword:password,confirmPassword:password}
+  await post(change,'',401)
+  await post({...change,confirmPassword:'mismatch'},sid,400)
+  assert.ok((await post(change,sid)).reauth)
+  assert.doesNotMatch(JSON.stringify(await db.get('credential',hash(email))),/passphrase/)
+  assert.match(await get('/student',sid),/Student sign in/)
+  const pwd={action:'password',email,password}
+  await post({...pwd,password:'incorrect'},'',401)
+  await post({action:'code',email},'',403)
+  const otp=await post(pwd)
+  assert.ok(otp.challenge && !otp.sid)
+  const second=await post(answer(otp))
+  await post(answer(otp),'',401)
+  assert.match(await get('/dashboard',second.sid),/My dashboard/)
+  const reset=answer(await post({action:'code',intent:'recovery',email}))
+  const fresh=password+' new'
+  await post({...reset,newPassword:fresh,confirmPassword:fresh})
+  await post(pwd,'',401)
+  assert.match(await get('/student',second.sid),/Student sign in/)
+  assert.ok((await post({...pwd,password:fresh})).challenge)
+})
+test('Password-only option and destination-specific sign-in forms',async()=>{
+  const email='single-step@example.test',sid=await login(email)
+  const {challenge,devCode}=await post({action:'code',email,intent:'security'},sid)
+  const password='unique test fixture for single step'
+  await post({action:'verify',email,challenge,code:devCode,newPassword:password,confirmPassword:password},sid)
+  const next=await post({action:'password',email,password})
+  assert.ok(next.sid && !next.challenge)
+  assert.match(await get('/account/security',next.sid),/Password or email code/)
+  for(const dest of ['/student','/teaching','/business','/admin']){
+    const html=await get(dest+'?method=password')
+    assert.ok(html.includes('name="next" value="'+dest+'"'))
+    assert.match(html,/autocomplete="current-password"/)
+  }
+})
+test('Direct first sign-in is limited to profile completion, samples stay outside reviews',async()=>{
+  const email='pending-person@example.test',db=(await database()).read
+  const secret='c'.repeat(64),sid='ai4bd='+secret
+  const {write}=await import('../src/db.mjs')
+  await write(async tx=>{
+    await tx.set('session',hash(secret),{onboarding:true,expires:Date.now()+300000},email)
+    await tx.set('sample_case','EX-01',{name:'Asha Example',programme:'AI Product',status:'submitted'},'sample')
+  })
+  assert.match(await get('/dashboard',sid),/Complete your profile/)
+  await post({action:'lms.join'},sid,403)
+  await post({action:'details',name:'Member Example',phone:'+880 1712345678',country:'Bangladesh',occupation:'Professional',interest:'Other'},sid)
+  assert.ok(await db.get('account',hash(email)))
+  assert.match(await get('/dashboard',sid),/My dashboard/)
+  assert.doesNotMatch(await get('/dashboard',sid),/Asha Example/)
+  const staff=await login('admin@example.test')
+  const html=await get('/admin?tab=reviews&status=missing',staff)
+  assert.match(html,/0 accessible records/)
+  assert.match(html,/EX-01 · Asha Example/)
+  assert.match(html,/href="\/admin\/learning"/)
 })

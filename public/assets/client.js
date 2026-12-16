@@ -6,6 +6,7 @@
   ]
   const menu = $('.mobile'),
     nav = $('#mainnav')
+  if(menu && nav){
   function closeMenus(except) {
     all('details', nav).forEach((d) => {
       if (d !== except) d.open = false
@@ -37,6 +38,7 @@
       }
     }
   })
+  }
   const strip = $('.announcement')
   if (strip) {
     const key = 'dismissed-' + strip.textContent.trim()
@@ -68,10 +70,17 @@
         )
       }),
   )
-  const first = $('form[data-action="code"]')
+  const occupation = $('select[name="occupation"]')
+  if (occupation) {
+    const org = occupation.form.elements.institution
+    const sync = () => {org.required = occupation.value === 'Student'}
+    occupation.addEventListener('change',sync)
+    sync()
+  }
+  const first = $('form[data-action="code"],form[data-action="password"]')
   if (first) {
     try {
-      first.elements.email.value = sessionStorage.getItem('pending-email') || ''
+      if (!first.elements.email.readOnly) first.elements.email.value = sessionStorage.getItem('pending-email') || ''
       sessionStorage.removeItem('pending-email')
     } catch {}
     $('[data-change-email]').onclick = () => {
@@ -170,7 +179,8 @@
         const instructions = $('[data-instructions]',verify)
         if (instructions) instructions.textContent = (document.documentElement.lang === 'bn'
           ? 'যাচাই কোডের জন্য এই ইমেইলটি দেখুন — ' : 'Check your inbox and spam folder for a code sent to ') + body.email
-        f.reset()
+        if(form===first && !form.hidden) f.reset()
+        else f.elements.code.value = ''
         f.elements.email.value = body.email
         f.elements.challenge.value = result.challenge
         status.textContent = ''
@@ -188,7 +198,7 @@
         } catch {}
       if (result.path)
         redirect(
-          body.action === 'verify' ? body.next || '/dashboard' : result.path,
+          !result.onboarding && !result.reauth && ['verify','password'].includes(body.action) ? body.next || '/dashboard' : result.path,
         )
       if (body.action === 'inquiry') {
         all('label, fieldset, .fields, .choices, button, small', form).forEach(

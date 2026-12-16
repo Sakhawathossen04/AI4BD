@@ -401,14 +401,24 @@ export async function staff(c) {
       db.list('application'),
       db.list('review', manage ? undefined : user),
     ])
-    const filtered = apps.filter(
+    const visible = apps.filter(
       (a) =>
         a.status !== 'draft' &&
         (manage ||
           (role === 'reviewer' && a.reviewer === user) ||
           (role === 'mentor' && a.status === 'accepted' && a.mentor === user)),
     )
-    body = `<p>${filtered.length} accessible records · ${filtered.filter((v) => ['submitted', 'review'].includes(v.status)).length} awaiting review</p>`
+    const status=c.params.get('status')||''
+    const filtered=visible.filter(a=>!status||a.status===status)
+    const choices=Object.entries(labels).filter(([k])=>k!=='draft')
+    const examples=manage?await db.list('sample_case'):[]
+    body = `<form method="get" action="/admin" class="review-filter">${hidden('tab','reviews')}
+      ${select('status','Application status',[['','All statuses'],...choices],status,false)}<button type="submit" class="btn compact">Filter</button></form>
+      <p>${filtered.length} accessible records · ${filtered.filter(v=>['submitted','review'].includes(v.status)).length} awaiting review</p>`
+    if(examples.length)body+=details('Sample applications · read only',
+      '<p>These fictional examples are excluded from all totals. Student submissions appear here after submission. Review the application, record a decision and check the applicant’s dashboard for the result.</p>'+
+      examples.map(v=>'<p><strong>'+esc(v.id+' · '+v.name)+'</strong> — '+esc(v.programme)+' · '+esc(labels[v.status])+'</p>').join(''))
+    if(!filtered.length)body+=note('No applications match this view.')
     body +=
       filtered
         .map((a) => {
@@ -659,7 +669,7 @@ export async function staff(c) {
     'Staff workspace',
     section(
       '',
-      `<div class="line">${kicker('Staff  /  ' + role)}${link('/dashboard', 'Dashboard')}</div><h1>Staff workspace</h1>${manage?button("/admin/learning","Learning & business"): ""}<div class="pills">${opts.map(([v, k]) => button('/admin?tab=' + v, k, 'compact ' + (tab === v ? '' : 'outline'), '')).join('')}</div><div class="adminbody">${body}</div>`,
+      `${kicker('Staff  /  ' + role)}<h1>Staff workspace</h1><div class="lp-tabs staff-tabs">${opts.map(([v,k])=>'<a href="/admin?tab='+v+'" '+(v===tab?'aria-current="page"':'')+'>'+esc(k)+'</a>').join('')}</div><div class="adminbody">${body}</div>`,
     ),
   )
 }

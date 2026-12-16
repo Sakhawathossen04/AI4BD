@@ -115,3 +115,61 @@
   .auth-section .lp-login {gap:22px}
   .lp-login h1 {font-size:clamp(36px,8vw,52px)}
 }
+
+/* A single set of workspace links for all member pages. */
+.auth-methods {display:flex;gap:4px;background:#f4f1ee;padding:5px;border-radius:12px;margin:20px 0}
+.auth-methods a {flex:1;text-align:center;padding:10px;color:#504b48;font-weight:600;font-size:16px;border-radius:9px}
+.auth-methods a[aria-current],.auth-methods a:hover {color:var(--red);background:white;box-shadow:0 2px 5px #42231812}
+@media(min-width:960px){
+  .registration .lp-login {grid-template-columns:minmax(0,4fr) minmax(0,6fr)}
+  .registration h1 {font-size:clamp(42px,4.4vw,64px)}
+}
+.member-header .navbar {height:72px;min-height:72px;display:flex;justify-content:space-between;align-items:center;gap:18px}
+.member-header .wrap,.member-shell {width:min(94%,1540px);margin:auto}
+.member-id {display:flex;align-items:center;gap:18px;min-width:0;font-size:15px;color:var(--muted)}
+.member-id span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.member-id a {font-weight:650;color:var(--red)}
+body:has(.member-shell) {background:#f7f6f3}
+.member-shell {display:grid;grid-template-columns:236px minmax(0,1fr);gap:clamp(24px,3.4vw,62px);align-items:start;padding:32px 0 80px}
+.member-sidebar {border-radius:16px;border:1px solid var(--line);background:#fff;padding:12px;position:sticky;top:92px;max-height:calc(100dvh - 110px);overflow:auto}
+.rail-group {padding:10px 0 14px;border-bottom:1px solid var(--line)}
+.rail-group strong {display:block;padding:3px 12px 8px;color:#746d67;text-transform:uppercase;font-size:11px;letter-spacing:.14em}
+.rail-group a {display:flex;align-items:center;gap:12px;font-size:15px;line-height:1.4;font-weight:550;padding:12px;border-radius:9px;color:#343130}
+.rail-group a:hover {background:#f7f6f3}
+.rail-group a[aria-current] {background:#f8e9eb;color:var(--red);font-weight:700}
+.member-sidebar form.mini {margin:12px 0 0;display:block}
+.member-sidebar .btn {background:white;color:var(--red);border:1px solid var(--line);width:100%;justify-content:space-between}
+[data-rail-toggle] {display:none}
+.member-main,.member-main .wrap,.account-grid>* {min-width:0;overflow-wrap:anywhere}
+.member-main .wrap {width:100%;max-width:none}
+.member-main .section,.member-main .lp-page {background:transparent;padding:0 0 26px}
+.member-main .section+.section {padding-top:10px}
+.member-main .lp-hero {margin-top:0;padding:clamp(24px,3vw,44px)}
+.member-main h1 {font-size:clamp(34px,3.4vw,52px);margin-block:8px 18px;line-height:1.1}
+.member-main h2 {font-size:clamp(25px,2.2vw,36px)}
+.member-main .section-head {margin-bottom:16px}
+.member-main .panel {background:white}
+.member-main .auth-options,.review-filter {display:flex;align-items:end;gap:16px;flex-wrap:wrap;margin:18px 0}
+.review-filter label {min-width:210px}
+.staff-tabs {margin-bottom:24px;border-bottom:1px solid var(--line)}
+.account-grid {display:grid;grid-template-columns:1.16fr 1fr;gap:22px}
+.account-grid .panel+.panel {margin-top:20px}
+.overview {--tone:var(--red);grid-template-columns:repeat(3,minmax(0,1fr));margin:14px 0}
+.hint-line {font-size:15px;color:#59534d}
+@media(max-width:1120px){
+  .member-main :is(.lp-cols,.lp-room,.account-grid,.split) {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:900px){
+  .member-shell {grid-template-columns:minmax(0,1fr);gap:22px;padding-top:16px;width:91%}
+  .member-sidebar {position:static;max-height:none;padding:8px;border-radius:12px}
+  [data-rail-toggle] {display:flex;align-items:center;gap:12px;width:100%;color:var(--red);font-weight:650;padding:9px}
+  [data-rail-toggle] svg:last-child {margin-left:auto}
+  [data-rail-toggle][aria-expanded=false]+#rail {display:none}
+  .member-main .lp-grid {grid-template-columns:minmax(0,1fr)}
+  .member-main .overview {padding:16px 0}
+  .overview span {font-size:clamp(11px,3vw,14px)}
+  .overview>div {padding:0 4px;text-align:center}
+  .overview>div+div {border-left:1px solid var(--line)}
+  .member-id {gap:10px;font-size:13px}
+  .member-header .brand {flex-shrink:0}
+}
