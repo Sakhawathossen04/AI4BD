@@ -443,6 +443,7 @@ export const roles = [
   'editor',
   'partner',
   'mentor',
+  'instructor',
   'student',
 ]
 export const roleFor = async (db, email) =>

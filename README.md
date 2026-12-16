@@ -1,5 +1,7 @@
 # AI4BD · Accelerate and AI4BD Research Lab
 
+**Version 3.0** adds admission-linked learning, free enrolment, instructor and business workspaces, and completion certificates. [Portal guide in Bangla](PORTALS_BN.md) · [Operations](docs/PORTALS.md). For a disposable, populated walkthrough run `npm run demo` with Node 24.
+
 [বাংলা রান গাইড](START_HERE_BN.md) · [Migration](docs/MIGRATION.md) · [Test guide](docs/QA.md) · [Assets](docs/ASSETS.md)
 
 Server-rendered, multi-page website for AI education, careers and supervised research. The public catalogue, application service, staff workspace and project reviews share one Node.js application. A local SQLite database supports rehearsal. The Vercel entry point uses PostgreSQL and a verified email sender.
@@ -47,13 +49,15 @@ The pages are individual requests with their own URLs. JavaScript enhances navig
 5. Check organisation details, contact address, fee and compute commitments, image permissions, claims, deletion process, retention and privacy text before publication. Enable `AI4BD_ENABLE_INDEXING=true` only when ready. Preview deployments stay excluded.
 6. Keep database backups and test restoration. The contact address receives data access or correction requests. Record removal, retention and account changes require an operator process. A redeploy does not erase data.
 
-The optional `AI4BD_DONATION_URL` links to a hosted payment service. Sponsorship enquiries never create a payment record. Notifications are queued with a reference and attempted after commit. Staff can retry pending mail from Access & mail. An optional external scheduler can request `GET /api/cron` using a bearer token equal to `CRON_SECRET`. It retries at most three pending messages per call, up to five automatic attempts per message. No scheduler runs by default.
+The optional `AI4BD_DONATION_URL` links to a hosted payment service. Sponsorship enquiries never create a payment record. Notifications are queued with a reference and attempted after commit. Staff can retry pending mail from Access & mail. An optional external scheduler can request `GET /api/cron` using a bearer token equal to `CRON_SECRET`. It queues reminders during the last 48 hours before a course target date and retries at most five pending messages per call, up to five automatic attempts per message. No scheduler runs by default.
 
 ## Access and content
 
 | Role | Access |
 |---|---|
 | Student | Own drafts, submissions, decisions, bookings, correspondence, email preferences and permitted workspaces. |
+| Instructor | Prepare private training drafts. Teach, mark and email only specifically assigned courses. |
+| Business customer | Manage seats, consenting participants and exports only for companies assigned to the verified email. |
 | Reviewer | Assigned applications and the reviewer’s own private notes. |
 | Mentor | Assigned enrolled fellows, feedback, revision and approval of submitted work. |
 | Editor | Programme descriptions, questions, announcements, drafts, published content and revision restoration. |
@@ -61,7 +65,7 @@ The optional `AI4BD_DONATION_URL` links to a hosted payment service. Sponsorship
 | Director | Programme management, applications, publications, assignments, enquiries, bookings and reporting. |
 | Admin | All staff functions plus team roles, outbox and audit history. The principal is configured through the environment. |
 
-Programme and research content support Bangla fields. Some operational screens and editorial copy use English. Directory photos are illustrative. Add new approved photos under `public/assets/images` and register their base names in `photos` in `src/catalog.mjs`. Use HTTPS links for portfolios, reports, papers, datasets and repositories. Grant the intended reviewers access in the source service. File hosting, campaign distribution, payment reconciliation and third-party job feeds are outside this package.
+Programme and research content support Bangla fields. Some operational screens and editorial copy use English. Directory photos are illustrative. Add new approved photos under `public/assets/images` and register their base names in `photos` in `src/catalog.mjs`. Use HTTPS links for portfolios, reports, papers, datasets and repositories. Grant the intended reviewers access in the source service. File hosting, external marketing campaigns, payment reconciliation and third-party job feeds are outside this package.
 
 The database stores versioned records for drafts and milestones with keys for type, ID, owner and change time. Administrative lists and reporting use bounded in-memory filtering. This suits an initial cohort programme. Before large-volume admissions, benchmark the workload, move filters and aggregates to indexed database queries, and introduce pagination for staff lists. See the QA guide for validation boundaries.
 

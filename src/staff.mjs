@@ -278,7 +278,7 @@ async function reporting(db) {
 }
 export async function staff(c) {
   const { db, role, user } = c
-  check(role !== 'student', 'This workspace is for authorised staff.', 403)
+  check(!['student','instructor'].includes(role), 'This workspace is for authorised staff.', 403)
   const manage = allowed(role, 'director'),
     edit = allowed(role, 'director', 'editor'),
     review = allowed(role, 'reviewer', 'director', 'mentor'),
@@ -656,7 +656,7 @@ export async function staff(c) {
     'Staff workspace',
     section(
       '',
-      `<div class="line">${kicker('Staff  /  ' + role)}${link('/dashboard', 'Dashboard')}</div><h1>Staff workspace</h1><div class="pills">${opts.map(([v, k]) => button('/admin?tab=' + v, k, 'compact ' + (tab === v ? '' : 'outline'), '')).join('')}</div><div class="adminbody">${body}</div>`,
+      `<div class="line">${kicker('Staff  /  ' + role)}${link('/dashboard', 'Dashboard')}</div><h1>Staff workspace</h1>${manage?button("/admin/learning","Learning & business"): ""}<div class="pills">${opts.map(([v, k]) => button('/admin?tab=' + v, k, 'compact ' + (tab === v ? '' : 'outline'), '')).join('')}</div><div class="adminbody">${body}</div>`,
     ),
   )
 }

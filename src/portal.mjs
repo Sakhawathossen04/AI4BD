@@ -8,7 +8,6 @@ import {
   labName,
   topicLabel,
   transitions,
-  milestones,
 } from './catalog.mjs'
 import {
   esc,
@@ -32,8 +31,11 @@ import {
   panel,
   page,
   empty,
+  details,
 } from './ui.mjs'
 import { staff } from './staff.mjs'
+import { learningPage, hubLinks, learningRoute, entryChoices } from './learning-ui.mjs'
+import { project } from './learning.mjs'
 const notReady = () =>
   note(
     'Online sign-in is not connected. Please email ' +
@@ -77,18 +79,15 @@ function login(c) {
       l('Send sign-in code', 'কোড পাঠান'),
     ) +
     `<div id="verify" hidden>${form('verify', hidden('email', '') + hidden('challenge', '') + field('code', '8-digit code', '', 'text', true, 'autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8"') + hidden('next', target), 'Verify & continue')}<button type="button" class="textbutton" data-resend>Change email or resend</button></div>`
-  return compact(
-    'AI4BD  /  Applicant portal',
-    l('Sign in', 'সাইন ইন'),
-    l(
-      'Use your email to start an application, return to a draft, book events or check decisions.',
-      'আবেদন, খসড়া, ইভেন্ট ও সিদ্ধান্ত দেখতে ইমেইল দিয়ে প্রবেশ করুন।',
-    ),
-    panel(
-      l('Email verification', 'ইমেইল যাচাই'),
-      canSign ? local() + body : notReady(),
-    ),
-  )
+  const modes = Object.assign(Object.create(null),{
+    student:[l('Student sign in','শিক্ষার্থী লগইন'),l('Resume lessons, submit a project or accept your course invitation.','পাঠ চালিয়ে যান, প্রকল্প জমা দিন অথবা আমন্ত্রণ গ্রহণ করুন।')],
+    teaching:[l('Instructor sign in','শিক্ষক লগইন'),l('Prepare course materials, review written answers and follow your learners.','পাঠ সাজান, উত্তর মূল্যায়ন করুন এবং শিক্ষার্থীদের অগ্রগতি দেখুন।')],
+    business:[l('Business sign in','প্রতিষ্ঠানের লগইন'),l('Invite colleagues and track training across your team.','সহকর্মীদের আমন্ত্রণ জানান এবং প্রশিক্ষণের অগ্রগতি দেখুন।')],
+    admin:[l('Admin sign in','অ্যাডমিন লগইন'),l('Manage intakes, applications, teaching access and certificates.','ভর্তি, আবেদন, শিক্ষকের দায়িত্ব ও সনদ পরিচালনা করুন।')]
+  })
+  const [title,desc]=modes[target.split('/')[1]] || [l('Sign in','সাইন ইন'),l('Use your email to apply, resume a course or check a decision.','আবেদন, কোর্স ও সিদ্ধান্ত দেখতে ইমেইল দিয়ে প্রবেশ করুন।')]
+  return page(title,section('',`<div class="split formpage lp-login"><div>${kicker('AI4BD  /  Member portal')}<h1>${title}</h1><p>${desc}</p>${entryChoices(c,target)}</div>
+    ${panel(l('Email verification','ইমেইল যাচাই'),canSign?local()+body:notReady())}</div>`))
 }
 function newsletter(c, sub) {
   const confirm = c.path === '/preferences',
@@ -260,9 +259,9 @@ async function dashboard(c) {
     section(
       '',
       `<div class="line">${kicker(c.user)}${form('logout', '', 'Sign out', 'mini')}</div><h1>${c.l('My dashboard', 'আমার ড্যাশবোর্ড')}</h1>
- <div class="buttons">${c.role !== 'student' ? button('/admin', 'Staff workspace') : ''}${button('/apply', 'Applications', 'outline') + button('/preferences', 'Email preferences', 'outline')}</div>`,
+ <div class="buttons">${!['student','instructor'].includes(c.role) ? button('/admin', 'Staff workspace') : ''}${button('/apply', 'Applications', 'outline') + button('/preferences', 'Email preferences', 'outline')}</div>`,
     ) +
-      section(
+      await hubLinks(c) + section(
         'Applications',
         apps.length
           ? grid(apps.map((a) => applicationCard(a, c)).join(''), 2)
@@ -363,6 +362,8 @@ async function workspace(c) {
   const work = (await db.list('milestone', a.owner)).filter(
     (m) => m.app === a.id,
   )
+  const {stages,entry,writable}=await project(db,a)
+  const revisions=(await db.list('evidenceRevision',a.owner)).filter(m=>m.app===a.id)
   const count = work.filter((x) => x.status === 'Approved').length
   const header = section(
     '',
@@ -379,7 +380,7 @@ async function workspace(c) {
           : select(
               'stage',
               'Milestone',
-              milestones.filter((s) => !work.some((m) => m.stage === s)),
+              stages.filter((s) => !work.some((m) => m.stage === s)),
             )) +
         field(
           'summary',
@@ -408,7 +409,7 @@ async function workspace(c) {
   const rows = work
     .map((m) => {
       let controls = ''
-      if (own && m.status === 'Revise') controls = editor(m)
+      if (own && writable && m.status === 'Revise') controls = editor(m)
       if (!own && m.status === 'Awaiting review')
         controls = form(
           'assessment',
@@ -429,16 +430,17 @@ async function workspace(c) {
         )
       return panel(
         m.stage,
-        `<div class="line">${pill(m.status)}<small>Version ${m.version} · ${when(m.submitted)}</small></div><p class="pre">${esc(m.summary)}</p>${link(m.url, 'Open submitted work')}${m.comment ? note('Reviewer feedback · ' + m.comment) : ''}${m.request ? note('Discussion requested about sharing. This work remains private.', 'lock-keyhole') : ''}${controls}`,
+        `<div class="line">${pill(m.status)}<small>Version ${m.version} · ${when(m.submitted)}</small></div><p class="pre">${esc(m.summary)}</p>${link(m.url, 'Open submitted work')}${m.comment ? note('Reviewer feedback · ' + m.comment) : ''}${m.request ? note('Discussion requested about sharing. This work remains private.', 'lock-keyhole') : ''}${revisions.filter(r=>r.stage===m.stage).map(r=>details('Previous submission · '+r.version,'<p>'+esc(r.summary)+'</p>'+link(r.url,'View previous work')+note(r.comment))).join('')}${controls}`,
       )
     })
     .join('')
   return page(
     'Private project workspace',
-    header +
+    header + (entry && own ? '<div class="wrap">'+button('/student/'+entry.id,'Learning & quizzes','outline')+
+        (writable?'':note('Access expired. Contact the programme team.'))+'</div>' : '') +
       section(
         '',
-        `<div class="split formpage"><div>${own && work.length < milestones.length ? panel('New milestone', editor()) : panel('Programme brief', '<p>' + esc(track.outcome) + '</p>' + link(track.href, 'View pathway'))}</div><div>${rows || empty('No milestones yet', 'Once work is submitted, this page will show its status and reviewer feedback.')}</div></div>`,
+        `<div class="split formpage"><div>${own && writable && stages.some(s=>!work.some(m=>m.stage===s)) ? panel('New milestone', editor()) : panel('Programme brief', '<p>' + esc(track.outcome) + '</p>' + link(track.href, 'View pathway'))}</div><div>${rows || empty('No milestones yet', 'Once work is submitted, this page will show its status and reviewer feedback.')}</div></div>`,
         '',
         'soft',
       ),
@@ -446,6 +448,11 @@ async function workspace(c) {
 }
 export async function portal(c) {
   const { path, user } = c
+  if(learningRoute(path)){
+    c.private=true
+    if(!user && !path.startsWith('/verify/'))return login(c)
+    return learningPage(c)
+  }
   if (path === '/subscribe')
     return newsletter(c, user && (await c.db.get('subscriber', hash(user))))
   if (

@@ -352,7 +352,7 @@ function programme(c, t) {
         (t.lab ? 'Research pathway' : '6 months · Tuition-free model'),
       a.title,
       a.summary,
-      button('#intakes', l('View intakes', 'ব্যাচ দেখুন')) +
+      button('#intakes', l('View intakes', 'ব্যাচ দেখুন')) + link('/student',l('Already enrolled?', 'ইতিমধ্যে ভর্তি হয়েছেন?')) +
         button(
           t.lab ? '/research' : '/programs/compare',
           t.lab
@@ -1155,6 +1155,14 @@ export async function publicView(c) {
             'Programme staff process applications. Assigned reviewers and mentors have limited access. Professional profile sharing and newsletter subscriptions are separate choices.',
           ],
           [
+            'Courses, teams and credentials',
+            'We keep enrolment dates, lesson progress, quiz submissions, feedback and completion records. Course instructors can see their roster and mark answers. When you accept a team invitation, the team manager can see your email, progress and access status. You can separately allow certificate downloads by that organisation. Anyone with a verification link can check the course, issue date and validity. Displaying your name is optional.',
+          ],
+          [
+            'Optional AI assistance',
+            'When enabled and requested, the configured AI provider receives the question and lesson text or the topic you enter. Do not submit private information, confidential project details or restricted datasets. Check generated content before using it.',
+          ],
+          [
             'Services',
             'The site uses a seven-day session cookie. Hosting, database and email providers process information for these services when enabled. Daily counters record activity without contact details.',
           ],
@@ -1169,6 +1177,10 @@ export async function publicView(c) {
             'Confirm the dates and conditions of a published intake before applying. Selection is subject to review. Local practice calls do not accept real applications.',
           ],
           [
+            'Learning and certificates',
+            'A free course or business seat gives access to training. Research internship places require a separate offer. A certificate requires completion of the published course requirements and approval by AI4BD. Programme deadlines and access periods are shown in your workspace.',
+          ],
+          [
             'Research and work',
             'Share only material you have permission to provide. Do not submit personal datasets. Authorship requires documented contributions. Admission, publication and employment are not guaranteed.',
           ],
@@ -1180,7 +1192,7 @@ export async function publicView(c) {
     return page(
       title,
       intro(
-        'AI4BD  /  Version 1  /  13 December 2026',
+        'AI4BD  /  Version 2  /  16 December 2026',
         title,
         'Contact the team with questions about these terms or your records.',
       ) +

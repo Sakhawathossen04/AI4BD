@@ -1,6 +1,6 @@
 # Reproducing the checks
 
-The source was exercised locally using Node.js 24, SQLite, a separate temporary PostgreSQL service and headless Chromium. PostgreSQL integration uses the same code path as the hosted adapter. Production email delivery is replaced by a test transport during verification.
+The portal extension was tested locally with Node.js 24, SQLite and an HTML form walkthrough. PostgreSQL and headless Chromium are additional checks to run in a configured environment. PostgreSQL integration uses the same code path as the hosted adapter. Production email delivery is replaced by a test transport during verification.
 
 ## Automated checks
 

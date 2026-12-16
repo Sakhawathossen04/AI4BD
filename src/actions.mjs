@@ -17,7 +17,6 @@ import {
 } from './db.mjs'
 import {
   catalog,
-  milestones,
   collections,
   photos,
   roleFor,
@@ -29,6 +28,9 @@ import {
   topics,
   partnerTicket,
 } from './catalog.mjs'
+import { assist } from './assistant.mjs'
+import { learningAction } from './learning-actions.mjs'
+import { admit, project, notice } from './learning.mjs'
 function mail(v) {
   const s = String(v || '')
     .toLowerCase()
@@ -168,6 +170,8 @@ export async function perform(d, c) {
     )
     return { ...go('/dashboard'), cookie: sid }
   }
+  if (action==='assist.lesson'||action==='assist.draft')
+    return assist(d,{user,val,quota})
   if (action === 'logout') {
     if (session) await write((db) => db.del('session', hash(session)))
     return { ...go('/'), cookie: '' }
@@ -271,6 +275,8 @@ export async function perform(d, c) {
       return a
     }
     const log = (event, id) => db.log(user, event, id)
+    if (typeof action === 'string' && action.startsWith('lms.'))
+      return learningAction(d,{db,user,role,cat,val,opt,mail,num,choice,url,log,quota})
     if (action === 'unsubscribe') {
       await db.del('subscriber', hash(user))
       return go('/preferences')
@@ -390,6 +396,11 @@ export async function perform(d, c) {
         history: [...a.history, { at: Date.now(), status }],
       })
       await log(status, a.reference)
+      if (status === 'accepted') {
+        const e = await admit(db,cat,a)
+        return {...go('/dashboard'),mail:await notice(db,user,'Offer accepted',
+          'Your project workspace is ready.',e?'/student/'+e.id:'/workspace/'+a.reference)}
+      }
       return go('/dashboard')
     }
     if (action === 'rsvp') {
@@ -441,7 +452,9 @@ export async function perform(d, c) {
         'Only the enrolled fellow can submit work.',
         403,
       )
-      const stage = choice(d.stage, milestones),
+      const p = await project(db,a)
+      check(p.writable,'Learning access expired.',403)
+      const stage = choice(d.stage, p.stages),
         key = hash(a.id + '|' + stage),
         old = await db.get('milestone', key)
       check(
@@ -470,7 +483,11 @@ export async function perform(d, c) {
         },
         user,
       )
+      if (old) await db.set('evidenceRevision',key+'-'+old.version,old,user)
+      if(p.entry) await db.set('enrol',p.entry.id,{...p.entry,activity:Date.now()})
       await log('submitted work', a.reference)
+      if(a.mentor) return {...go('/workspace/'+a.reference),mail:await notice(db,a.mentor,'Submission ready',
+        'An assigned participant submitted work for review.','/workspace/'+a.reference)}
       return go('/workspace/' + a.reference)
     }
     if (action === 'assessment' || action === 'feedback') {
@@ -502,7 +519,7 @@ export async function perform(d, c) {
         ...row,
         comment,
         status: choice(d.status, ['Approved', 'Revise']),
-        reviewed: Date.now(),
+        reviewer:user, reviewed: Date.now(),
       })
       await log('reviewed work', a.reference)
       return {
@@ -821,6 +838,10 @@ export async function perform(d, c) {
     throw new HTTPError('Unknown action.', 404)
   })
   if (out.mail) await flush(out.mail).catch(() => {})
+  if(out.delivery){
+    await Promise.all(out.delivery.slice(0,practice&&!canMail?100:5).map(id=>flush(id).catch(()=>{})))
+    delete out.delivery
+  }
   delete out.mail
   return out
 }

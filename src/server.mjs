@@ -12,11 +12,15 @@ import {
 import { catalog, roleFor, base } from './catalog.mjs'
 import { publicView, knownPaths } from './public.mjs'
 import { portal } from './portal.mjs'
+import { reminders } from './reminders.mjs'
 import { perform } from './actions.mjs'
 import { frame, page, section, button, empty, esc } from './ui.mjs'
 const migrations = new Map(
   Object.entries({
-    '/about.html': '/about',
+    '/instructor': '/teaching',
+  '/business-customer': '/business',
+  '/certificates': '/dashboard/certificates',
+  '/about.html': '/about',
     '/contact.html': '/contact',
     '/privacy.html': '/privacy',
     '/terms.html': '/terms',
@@ -173,11 +177,12 @@ export default async function handler(req, res) {
         'Not authorised.',
         403,
       )
+      const queued = await write(tx=>reminders(tx))
       const pending = (await db.list('mail'))
         .filter((m) => m.state === 'pending' && m.attempts < 5)
-        .slice(-3)
+        .slice(-5)
       await Promise.all(pending.map((m) => flush(m.id)))
-      return json(200, { attempted: pending.length })
+      return json(200, { queued, attempted: pending.length })
     }
     const session =
       req.headers.cookie?.match(/(?:^|;\s*)ai4bd=([a-f0-9]{64})(?:;|$)/)?.[1] ||

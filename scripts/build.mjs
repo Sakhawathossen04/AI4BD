@@ -12,6 +12,8 @@ for (const name of [
   'site.css',
   'field.js',
   'client.js',
+  'portal.js',
+  'portal.css',
   'simulator.js',
   'legacy.js',
   'images/favicon.svg',

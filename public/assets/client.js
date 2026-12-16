@@ -125,6 +125,10 @@
         return
       }
       status.textContent = result.message || ''
+      if (body.action==='assist.draft'||body.action==='assist.lesson') {
+        status.scrollIntoView({block:'nearest'})
+        return
+      }
       if (result.version) {
         form.elements.version.value = result.version
         $('.draft-time', form).textContent =
