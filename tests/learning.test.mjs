@@ -269,3 +269,113 @@ test('Instructor creates a private draft. Course reminders run once and released
   assert.match(await get(path,user),/Reminder test/)
 })
 
+
+test('Public pilot: enrol, work privately, receive feedback, improve, certify and revoke',async()=>{
+  const {installPilot,slug:cid,coursePath}=await import('../src/marketing-course.mjs')
+  const {write}=await import('../src/db.mjs')
+  const db=(await database()).read
+  assert.equal(await write(installPilot),true)
+  assert.equal(await write(installPilot),false)
+  const catalog=await get('/learn')
+  assert.match(catalog,/id="courses"/)
+  assert.match(catalog,/AI Search &amp; Marketing Workflows/)
+  assert.match(await get('/bn'+coursePath),/চার|৪|ঘণ্টা/)
+  assert.match(await get(coursePath),/20 of 20 places left/)
+  assert.match(await get('/programs/ai-marketing'),/learn\/courses\/ai-search-marketing/)
+  assert.match(await get('/search?q=workflows'),/learn\/courses\/ai-search-marketing/)
+  const target='/student?course='+cid
+  const loginPage=await get('/login?next='+encodeURIComponent(target))
+  assert.ok(loginPage.includes('name="next" value="'+target+'"'))
+  const signup=await post({action:'register',email:'bilingual@example.test',name:'Student Tester',phone:'+880 1700000000',country:'Bangladesh',password:'My test password 123!',confirmPassword:'My test password 123!',next:target})
+  assert.equal(signup.path,target)
+  const who=signup.sid
+  assert.match(await get(target,who),/Enrol for free/)
+  await act('join',{cid,name:'New learner'},who,400)
+  const join={cid,consent:'yes',name:'New learner'}
+  const path=(await act('join',join,who)).path
+  const eid=path.split('/').at(-1)
+  await act('join',join,who,409)
+  assert.match(await get(coursePath),/19 of 20 places left/)
+  await act('teamCopy',{cid,capacity:'10'},user,403)
+  const teamId=(await act('teamCopy',{cid,capacity:'10'})).path.split('/').at(-1)
+  const teamDraft=await db.get('course',teamId)
+  assert.equal(teamDraft.lessons.length,4)
+  assert.equal(teamDraft.mode,'team')
+  assert.equal(teamDraft.published,'')
+  await act('publish',{cid:teamId,revision:'0'})
+  await get('/learn/courses/'+teamId,'',404)
+  await act('join',{...join,cid:teamId},user,403)
+  assert.match(await get(target,who),/Shalik casebook/)
+  assert.match(await get('/bn'+path,who),/শালিকের নমুনা/)
+  const props={eid,lesson:'unit-4'}
+  await act('practice',{eid,response:'conditional'},who,409)
+  await act('start',props,who,409)
+  await act('done',props,who,409)
+  const close={cid,days:'0',instructor,revision:'1',closed:'yes'}
+  await act('settings',close)
+  await get(coursePath,'',404)
+  await act('join',join,user,403)
+  assert.match(await get(target,who),/Shalik casebook/)
+  await act('settings',{...close,closed:'',revision:'2'})
+  for(let i=1;i<=3;i++){
+    const next=await act('done',{eid,lesson:'unit-'+i,advance:'yes'},who)
+    assert.equal(next.path,path+'/unit-'+(i+1))
+  }
+  const report=path+'/unit-4', marking='/teaching/'+cid+'?tab=reviews'
+  const draft='Private audit <example> বাংলা'
+  for(let i=1;i<=2;i++){
+    await act('start',props,who)
+    const attempt=(await db.list('attempt',eid)).find(x=>x.number===i).id
+    const data={...props,attempt,answer:draft}
+    await act('draft',data,other,403)
+    await act('draft',data,who)
+    assert.match(await get(report,who),/Private audit &lt;example&gt;/)
+    if(i===1)assert.doesNotMatch(await get(marking,teacher),/Private audit/)
+    await act('submit',{...data,answer:'A'.repeat(4001)},who,400)
+    await act('submit',data,who)
+    await act('submit',data,who,409)
+    await act('start',props,who,409)
+    assert.match(await get('/student',who),/Review pending/)
+    if(i===1){
+      assert.match(await get(report,who),/Optional skill check/)
+      await act('practice',{eid,response:'conditional'},who)
+      await act('practice',{eid,response:'full'},who,409)
+      assert.match(await get(report,who),/Correct\./)
+    }
+    assert.match(await get('/admin/learning',ops),/Written work to mark/)
+    assert.match(await get(marking,teacher),/name="mark3"/)
+    await get(report,other,404)
+    await act('issue',{eid},ops,409)
+    const grade={cid,attempt,mark0:'24',mark1:'15',mark2:i===1?'10':'25',mark3:'15',score:'100',comment:'Check approval steps.'}
+    await act('grade',grade,other,403)
+    await act('grade',{...grade,mark0:'31'},teacher,400)
+    await act('grade',grade,teacher)
+    const html=await get(report,who)
+    assert.ok(html.includes(i===1?'64 / 100':'79 / 100'))
+    assert.ok(html.includes('Check approval steps.'))
+    assert.doesNotMatch(await get(coursePath),/Private audit|mark0|Check approval|bilingual@example/)
+  }
+  await act('issue',{eid},ops,409)
+  assert.equal((await act('done',{...props,advance:'yes'},who)).path,'/dashboard/certificates')
+  await act('issue',{eid},teacher,403)
+  await act('issue',{eid},ops)
+  const code=(await db.get('credential',eid)).code
+  assert.match(await get('/dashboard/certificates',who),/Download PDF/)
+  assert.doesNotMatch(await get('/verify/'+code),/New learner/)
+  await act('revoke',{eid,code,reason:'Testing'},ops)
+  assert.match(await get('/verify/'+code),/Certificate revoked/)
+  assert.match(await get('/teaching/'+cid+'?tab=people',teacher),/2 \/ 2 \(100%\)/)
+  await act('description',{cid,revision:'3',title:'Hidden edition',summary:'Staff preview only'},teacher)
+  assert.doesNotMatch(await get(coursePath),/Hidden edition|Staff preview only/)
+  const e2=(await act('join',join,other)).path.split('/').at(-1)
+  for(let i=1;i<=3;i++)await act('done',{eid:e2,lesson:'unit-'+i},other)
+  const retry={eid:e2,lesson:'unit-4'}
+  for(let n=1;n<=3;n++){
+    await act('start',retry,other)
+    const attempt=(await db.list('attempt',e2)).find(a=>a.number===n).id
+    await act('submit',{...retry,attempt,answer:'Missing evidence'},other)
+    await act('grade',{cid,attempt,mark0:'1',mark1:'1',mark2:'1',mark3:'1',comment:'Missing source.'},teacher)
+  }
+  await act('start',retry,other,409)
+  assert.match(await get('/student/'+e2,other),/All attempts used/)
+})

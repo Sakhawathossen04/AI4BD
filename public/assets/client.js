@@ -165,10 +165,11 @@
   }
   async function post(form, mode) {
     if (form.dataset.busy) return
-    if (form.classList.contains('confirm') && !confirm('Confirm this change?'))
+    if (mode!=='draft' && form.classList.contains('confirm') && !confirm('Confirm this change?'))
       return
     const data = new FormData(form),
       body = Object.fromEntries(data)
+    if(mode==='draft' && body.action==='lms.submit')body.action='lms.draft'
     if (form.classList.contains('wizard')) body.mode = mode
     if (body.action === 'cohort') body.tracks = data.getAll('tracks')
     all('[type="datetime-local"]', form).forEach((el) => {
@@ -323,6 +324,9 @@
       }
       if (checkStep(3)) post(f, 'submit')
     }
+  }
+  for (const b of all('button[data-save-report]')) b.onclick=()=>{
+    if(b.form.reportValidity())post(b.form,'draft')
   }
   for (const f of all('form.post')) {
     if (f.classList.contains('wizard')) wizard(f)

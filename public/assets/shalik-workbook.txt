@@ -1,0 +1,59 @@
+﻿AI4BD   /   AI Search & Marketing Workflows
+Shalik casebook 01   /   শালিকের অনুশীলন
+Fictional data only. No personal data.
+
+1. A Shalik jute bag costs BDT 750 plus delivery.
+   শালিকের পাটের ব্যাগের দাম ৭৫০ টাকা। সরবরাহের খরচ আলাদা।
+
+2. Standard delivery outside Dhaka takes 3–5 working days.
+   ঢাকার বাইরে সাধারণ সরবরাহের সময় ৩–৫ কর্মদিবস।
+
+3. Returns of unused items can be requested within 7 days of delivery.
+   অব্যবহৃত পণ্য হাতে পাওয়ার ৭ দিনের মধ্যে ফেরতের অনুরোধ করা যায়।
+
+01 BN
+৮০০ টাকার নিচে কোন পাটের ব্যাগ আছে?
+শালিকের পাটের ব্যাগ ৭৫০ টাকা। সরবরাহের খরচ আলাদা।
+Verdict / সিদ্ধান্ত:
+Evidence / প্রমাণ:
+
+01 EN
+Which jute bag costs under BDT 800?
+Shalik has the most popular bag in Bangladesh for BDT 750.
+Verdict / সিদ্ধান্ত:
+Evidence / প্রমাণ:
+
+02 BN
+কুমিল্লায় কাল পাব?
+হ্যাঁ, সাধারণ সরবরাহেই কাল পৌঁছে যাবে।
+Verdict / সিদ্ধান্ত:
+Evidence / প্রমাণ:
+
+02 EN
+Can I get it tomorrow in Cumilla?
+Standard delivery takes 3–5 working days. Tomorrow is not guaranteed.
+Verdict / সিদ্ধান্ত:
+Evidence / প্রমাণ:
+
+03 BN
+ব্যবহার না করলে কত দিনের মধ্যে ফেরত চাইতে পারি?
+হাতে পাওয়ার ৭ দিনের মধ্যে অনুরোধ করতে পারবেন।
+Verdict / সিদ্ধান্ত:
+Evidence / প্রমাণ:
+
+03 EN
+How long do I have to request a return if the bag is unused?
+You have 14 days after delivery to request a return.
+Verdict / সিদ্ধান্ত:
+Evidence / প্রমাণ:
+
+Include six verdicts with evidence, differences between languages, one revised FAQ, an agent brief with a human approval step, two test results and one limitation.
+ছয়টি সিদ্ধান্ত ও প্রমাণ, দুই ভাষার পার্থক্য, একটি সংশোধিত প্রশ্নোত্তর, মানুষের অনুমোদনসহ এজেন্টের নির্দেশনা, দুই পরীক্ষার ফল ও একটি সীমাবদ্ধতা লিখুন।
+
+Differences / পার্থক্য:
+Revised FAQ / প্রশ্নোত্তর:
+Agent brief / নির্দেশনা:
+Stop & approval / অনুমোদন:
+Test 1 (expected, actual):
+Test 2 (expected, actual):
+Limitation / সীমাবদ্ধতা:

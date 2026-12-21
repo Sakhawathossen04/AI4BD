@@ -3,6 +3,8 @@ import {catalog} from './catalog.mjs'
 import {esc,button,link,kicker,pill,when,day,dt,fields,field,hidden,select,tick,form,panel,page,empty,details,note,section} from './ui.mjs'
 import {active,ready,progress,entrances,courseMembers,available,canTeachCourse,
   orgReport,getOrg,courseId,csvCell,site} from './learning.mjs'
+import { slug } from './marketing-course.mjs'
+import { markingGuide,casebook,local } from './course-ui.mjs'
 import { assistantEnabled } from './assistant.mjs'
 import QRCode from './qr/index.js'
 
@@ -48,8 +50,12 @@ async function courseCards(c,entries){
     const s=await progress(c.db,e),course=await c.db.get('course',e.cid)
     const revision=s.evidence.find(w=>w.status==='Revise')
     const feedback=revision?.comment || s.evidence.find(w=>w.comment)?.comment
-    const cta=!active(e)||ready(s)?'Review course':revision?'Revise submission':!s.finished&&!e.done.length?'Start learning':'Continue learning'
-    const target=active(e)&&revision?'/workspace/'+e.reference:room(e)
+    const project=s.lessons.find(x=>x.quiz?.rubric)
+    const last=project?.history[0]
+    const reportAction=last?.state==='Awaiting marking'?c.l('Review pending','মূল্যায়ন চলছে'):
+      last?.state==='Retry'?(project.history.length>=project.quiz.limit?c.l('View feedback','মন্তব্য দেখুন'):c.l('Revise report','সংশোধন করুন')):null
+    const cta=active(e)&&ready(s)?c.l('View certificate status','সনদের অবস্থা দেখুন'):active(e)&&reportAction?reportAction:!active(e)||ready(s)?'Review course':revision?'Revise submission':!s.finished&&!e.done.length?'Start learning':'Continue learning'
+    const target=active(e)&&ready(s)?certPath:active(e)&&reportAction?room(e)+'/'+project.id+'#assessment':active(e)&&revision?'/workspace/'+e.reference:room(e)
     return `<article class="lp-card ${e.app?'research':''}"><div>${kicker(e.app?'Programme':'Course')}${pill(status(s,e))}</div><h2>${esc(s.release.title)}</h2>
       ${meter(s)}${escp(revision?'Feedback received · '+revision.stage:s.finished===s.total?(ready(s)?'All requirements met.':'Continue with your project.'):'Up next · '+s.next.title)}
       ${feedback?note('Mentor · '+feedback.slice(0,160)+(feedback.length>160?'…':'')):''}
@@ -62,6 +68,9 @@ async function student(c){
   const profile=await db.get('profile',hash(user))
   const all=await db.list('enrol',user),entries=all.filter(e=>!e.removed)
   const orgs=await db.list('company')
+  const selected=c.params.get('course')
+  const prior=entries.find(e=>e.cid===selected)
+  if(prior)return classroom(c,prior.id)
   const seats=(await db.list('seat')).filter(s=>s.email===user&&s.status==='Invited')
   const courses=await db.list('course')
   const open=courses.filter(k=>available(k)&&k.mode==='open'&&!all.some(e=>e.cid===k.id))
@@ -76,19 +85,21 @@ async function student(c){
         tick('consent','I agree to enrol and share my progress with this organisation.',false,true)+
         tick('share','Allow my organisation to download my certificate.'),'Accept invitation'))
   })
-  const explore=await list(open,async k=>{
+  const explore=await list(selected?open.filter(x=>x.id===selected):open,async k=>{
     const r=await db.get('release',k.published)
-    const left=k.capacity-(await courseMembers(db,k.id)).length
-    return panel(r.title,escp(r.summary)+pill(left>0?left+' seats available':'Full')+
-      details('Syllabus · '+r.lessons.length+' lessons',r.lessons.map(x=>escp(x.section+' · '+x.title)).join(''))+
-      (left>0?action('join',ids({cid:k.id})+field('name','Name on certificate',profile?.name||'')+
-        tick('consent','I agree to the course terms and storage of my progress.',false,true),'Enrol for free'):''))
+    const left=k.capacity-await db.seatsUsed(k.id)
+    return panel(r.title,escp(local(c,r,'summary'))+pill(left>0?left+l(' seats available','টি আসন খালি'):l('Full','আসন পূর্ণ'))+
+      details('Syllabus · '+r.lessons.length+' lessons',r.lessons.map(x=>escp(x.section+' · '+local(c,x,'title'))).join(''))+
+      (left>0?action('join',ids({cid:k.id})+field('name',l('Name on certificate','সনদে প্রদর্শিত নাম'),profile?.name||'','text',true,'maxlength="90"')+
+        tick('consent',l('I agree to the course terms and storage of my progress.','কোর্সের শর্ত ও অগ্রগতি সংরক্ষণে সম্মত।'),false,true)+link('/terms',l('Course terms','কোর্সের শর্ত')),l('Enrol for free','বিনা মূল্যে ভর্তি হোন')):''))
   })
+  if(selected)return layout(c,l('Student portal','শিক্ষার্থী'),l('Review enrolment','ভর্তির তথ্য'),l('Confirm your name and terms to begin.','শুরু করতে নাম ও শর্ত নিশ্চিত করুন।'),
+    (explore||note(l('This course is unavailable for new enrolments.','এই কোর্সে এখন ভর্তি নেওয়া হচ্ছে না।')))+link('/learn#courses',l('All short courses','সব স্বল্পমেয়াদি কোর্স')))
   const states=await Promise.all(entries.map(e=>progress(db,e)))
-  const inReview=states.flatMap(s=>s.evidence).filter(m=>m.status==='Awaiting review').length
+  const inReview=states.flatMap(s=>s.evidence).filter(m=>m.status==='Awaiting review').length+states.flatMap(s=>s.lessons).filter(x=>x.history[0]?.state==='Awaiting marking').length
   return layout(c,'Student portal',l('My learning','আমার কোর্স'),l('Pick up your next lesson or return to a project.','পরের পাঠ খুলুন অথবা প্রকল্পের কাজ চালিয়ে যান।'),
     boxes([['Enrolled',entries.length],['Lessons complete',states.reduce((n,s)=>n+s.finished,0)],['In review',inReview],['Certificates',states.filter(s=>s.certificate?.valid).length]])+
-    invitations+(entries.length?await courseCards(c,entries):empty('Start your learning journey','Accept a course invitation, enrol below or apply for a programme.',button('/apply','View intakes')))+
+    invitations+(entries.length?await courseCards(c,entries):explore||invitations?'':empty('Start your learning journey','Accept a course invitation, enrol below or apply for a programme.',button('/apply','View intakes')))+
     (explore?'<h2>Open courses</h2><div class="lp-grid">'+explore+'</div>':'')+
     (entries.length?tray(link('/apply','Explore programmes')):''))
 }
@@ -99,6 +110,61 @@ function aiForm(keys,student=false){
     form(student?'assist.lesson':'assist.draft',ids(keys)+(student?'':select('kind','Draft type',[['lesson','Lesson'],['question','Quiz question']]))+
       field('prompt',student?'Question':'Topic','','area',true,'maxlength="600"')+
       tick('consent','I agree to share this text with the AI provider.',false,true),student?'Ask assistant':'Generate draft'))
+}
+function reportUI(c,e,s,lesson){
+  const {l}=c, q=lesson.quiz, latest=lesson.history[0]
+  const base=ids({eid:e.id,lesson:lesson.id})
+  const missing=s.lessons.find(x=>x.id!==lesson.id&&x.required&&!x.completed)
+  const intro=escp(local(c,q,'question'))+
+    note(l('Pass mark '+q.pass+'% · '+q.limit+' attempts · No time limit','পাস নম্বর '+q.pass+'% · সর্বোচ্চ '+q.limit+' বার · সময়সীমা নেই'))+
+    details(l('Marking guide','নম্বরের ছক'),markingGuide(c,q.rubric))
+  const history=lesson.history.filter(a=>a.state!=='Started').map(a=>
+    '<div class="sc-review"><strong>'+l('Attempt ','জমা ')+a.number+'</strong> '+
+    pill(a.state==='Passed'?l('Passed','পাস'):a.state==='Retry'?l('Revision needed','সংশোধন প্রয়োজন'):l('Awaiting marking','মূল্যায়ন চলছে'))+
+    (a.score!=null?'<h3>'+a.score+' / 100</h3>'+escp(a.comment)+details(l('Score breakdown','নম্বরের বিবরণ'),markingGuide(c,q.rubric,a.marks)):'')+
+    details(l('Your submitted report','জমা দেওয়া কাজ'),escp(a.answer))+'</div>').join('')
+  let controls
+  if(missing)controls=link(room(e)+'/'+missing.id,l('Complete earlier lessons first','আগের পাঠ শেষ করুন'))
+  else if(lesson.passed)controls=lesson.completed?button(certPath,l('Check certificate status','সনদের অবস্থা দেখুন')):action('done',base+hidden('advance','yes'),l('Finish course','কোর্স শেষ করুন'))
+  else if(latest?.state==='Awaiting marking')controls=note(l('Submitted. Your instructor will leave feedback here.','জমা হয়েছে। শিক্ষকের মন্তব্য এখানে পাবেন।'))
+  else if(latest?.state==='Started'&&(!latest.until||latest.until>Date.now())){
+    const previous=lesson.history.find(x=>x.answer)?.answer||''
+    controls=action('submit',base+hidden('attempt',latest.id)+
+      field('answer',l('Your report','আপনার প্রতিবেদন'),latest.draft||previous,'area',true,'maxlength="4000" data-report')+
+      '<small data-length></small>'+(latest.savedAt?'<small>'+l('Draft saved ','খসড়া সংরক্ষিত ')+when(latest.savedAt)+'</small>':'')+
+      '<button type="button" class="btn outline" data-save-report>'+l('Save draft','খসড়া রাখুন')+'</button>',
+      l('Submit report','কাজ জমা দিন'),true)
+  }else if(lesson.history.length>=q.limit)controls=note(l('All attempts used. Contact the course team.','সব সুযোগ শেষ। কোর্স টিমের সঙ্গে যোগাযোগ করুন।'))+link('/contact',l('Contact AI4BD','যোগাযোগ করুন'))
+  else controls=action('start',base,latest?l('Revise report','সংশোধন করুন'):l('Start report','প্রতিবেদন লিখুন'))+
+    '<small>'+l('Opening a new attempt uses one of your '+q.limit+' attempts. Save drafts within it.','নতুন চেষ্টা শুরু করলে '+q.limit+'টির একটি সুযোগ ব্যবহৃত হবে। একই চেষ্টায় খসড়া সংরক্ষণ করতে পারবেন।')+'</small>'
+  const practice=lesson.history.some(x=>x.submitted)?'<div id="practice">'+panel(l('Optional skill check','ঐচ্ছিক অনুশীলন'),
+    escp(l('A different shop offers free delivery on orders above BDT 1,000. An AI reply promises free delivery for BDT 1,000. Which edit is supported?',
+      'অন্য একটি দোকানে ১,০০০ টাকার বেশি অর্ডারে ডেলিভারি ফ্রি। এআই বলছে ১,০০০ টাকাতেও ফ্রি। কোন সংশোধনটি ঠিক?'))+
+    (e.practice?note((e.practice.correct?l('Correct. ','সঠিক। '):l('Check the boundary. ','সীমাটি দেখুন। '))+
+      l('“Above” excludes exactly BDT 1,000. State the condition and verify any exception.','“বেশি” বলায় ঠিক ১,০০০ টাকা অন্তর্ভুক্ত নয়। শর্ত লিখুন এবং ব্যতিক্রম হলে যাচাই করুন।')):
+      action('practice',hidden('eid',e.id)+select('response',l('Choose a response','উত্তর বাছুন'),[
+        ['',l('Select one','বেছে নিন')],['full',l('Free at BDT 1,000.','১,০০০ টাকা হলেই ফ্রি।')],
+        ['conditional',l('Free only above BDT 1,000.','শুধু ১,০০০ টাকার বেশি হলে ফ্রি।')],
+        ['guess',l('Free within Dhaka.','ঢাকার ভেতরে ফ্রি।')]])+
+        '<small>'+l('Your first answer is recorded for course improvement. No effect on your mark or certificate.','কোর্স উন্নয়নের জন্য প্রথম উত্তর সংরক্ষিত হবে। নম্বর ও সনদে প্রভাব পড়বে না।')+'</small>',
+        l('Check my answer','উত্তর যাচাই করুন'))))+'</div>':''
+  return '<div id="assessment">'+panel(l('Final report','চূড়ান্ত প্রতিবেদন'),intro+history+controls)+'</div>'+practice
+}
+async function cohortStats(c,members){
+  const states=await Promise.all(members.map(e=>progress(c.db,e)))
+  const submitted=s=>s.lessons.flatMap(x=>x.quiz?.type==='written'?x.history.filter(a=>a.submitted):[])
+  const attempts=states.flatMap(submitted)
+  const graded=attempts.filter(a=>a.gradedAt)
+  const within=graded.filter(a=>a.gradedAt-a.submitted<=72*3600000).length
+  const due=attempts.filter(a=>a.gradedAt||Date.now()-a.submitted>72*3600000).length
+  return panel('Course outcomes',escp('All retained enrolments across editions. Each learner counts once per milestone.')+
+    boxes([['Enrolled',states.length],['First lesson complete',states.filter(s=>s.lessons[0]?.completed).length],
+      ['Submitted work',states.filter(s=>submitted(s).length).length],['Requirements met',states.filter(ready).length]])+
+    (states.some(s=>s.lessons.some(t=>t.quiz?.rubric))?line('Optional check · correct / attempted / submitted learners',
+      [members.filter(e=>e.practice?.correct).length,members.filter(e=>e.practice).length,states.filter(s=>submitted(s).length).length].join(' / ')):'')+
+    line('Reports waiting for feedback',String(attempts.length-graded.length))+
+    line('Feedback within 72 hours',due?within+' / '+due+' ('+Math.round(100*within/due)+'%)':'No reports due')+
+    '<small>Includes every marked submission and any unmarked submission older than 72 hours. Revisions count separately for turnaround.</small>')
 }
 function quizUI(e,l){
   if(!l.quiz)return ''
@@ -120,12 +186,14 @@ async function classroom(c,eid,lessonId) {
   check(l,'Lesson not found.',404)
   const notices=(await c.db.list('bulletin',e.cid)).filter(n=>n.changed>=e.started)
   const idx=s.lessons.indexOf(l),next=s.lessons[idx+1]
-  const index=s.lessons.map((x,i)=>`<a ${x===l?'aria-current="step"':''} href="${room(e)}/${x.id}"><span>${x.completed?'✓':String(i+1).padStart(2,'0')}</span><div><small>${esc(x.section)}${x.required?'':' · Optional'}</small>${esc(x.title)}</div></a>`).join('')
+  const index=s.lessons.map((x,i)=>`<a ${x===l?'aria-current="step"':''} href="${room(e)}/${x.id}"><span>${x.completed?'✓':String(i+1).padStart(2,'0')}</span><div><small>${esc(x.section)}${x.required?'':' · Optional'}</small>${esc(local(c,x,'title'))}</div></a>`).join('')
   const aside=`<aside class="lp-index">${meter(s)}${index}</aside>`
-  const reading=panel(l.title,kicker(l.section)+escp(l.body)+(l.resource?link(l.resource,'Open learning resource'):'')+
-    tray((e.done.includes(l.id)?pill('Reading completed'):action('done',ids({eid:e.id,lesson:l.id}),'Mark lesson complete'))+
-      (e.app?link('/workspace/'+e.reference,l.stage?'Submit · '+l.stage:'Project workspace'):'')))+aiForm({eid:e.id,lesson:l.id},true)+quizUI(e,l)+
-    (next?link(room(e)+'/'+next.id,'Next lesson · '+next.title):link(certPath,'Check certificate status'))
+  const pilot=e.cid===slug||course.source===slug
+  const reading=panel(local(c,l,'title'),kicker(l.section+(l.minutes?' / '+l.minutes+c.l(' min',' মিনিট'):''))+escp(local(c,l,'body'))+
+    (pilot?casebook(c,l):'')+(l.resource?link(l.resource,'Open learning resource'):'')+
+    tray((l.quiz?.rubric?'':e.done.includes(l.id)?pill(c.l('Reading completed','পাঠ শেষ')):action('done',ids({eid:e.id,lesson:l.id})+(pilot?hidden('advance','yes'):''),pilot?c.l('Complete and continue','শেষ করে এগিয়ে যান'):'Mark lesson complete'))+
+      (e.app?link('/workspace/'+e.reference,l.stage?'Submit · '+l.stage:'Project workspace'):'')))+aiForm({eid:e.id,lesson:l.id},true)+(l.quiz?.rubric?reportUI(c,e,s,l):quizUI(e,l))+
+    (l.quiz?.rubric||pilot&&!e.done.includes(l.id)?'':next?link(room(e)+'/'+next.id,c.l('Next lesson · ','পরের পাঠ · ')+local(c,next,'title')):link(certPath,'Check certificate status'))
   const project=e.app?panel('Research & project evidence',s.stages.map(stage=>line(title(stage),pill(s.evidence.find(w=>w.stage===stage)?.status||'Pending'))).join('')+link('/workspace/'+e.reference,'Submissions & mentor feedback')):''
   return layout(c,e.app?'Programme learning':'Course',s.release.title,
     'Edition '+s.release.version+' · '+(e.expires?'Access until ':'')+accessTime(e)+(course.due?' · Target '+when(course.due):''),
@@ -139,6 +207,8 @@ function lessonEditor(k,x={}){
   return action('lesson',ids({cid:k.id,revision:k.revision,lesson:x.id||''})+
     fields(field('section','Section',x.section||'Unit 1')+field('title','Lesson title',x.title))+
     field('body','Lesson content',x.body,'area',true,'maxlength="12000"')+
+    fields(field('duration','Study time (minutes)',x.minutes||'','number',false,'min="1" max="1440"')+field('objective','Public learning outcome',x.objective,'text',false))+
+    details('বাংলা পাঠ',field('bnTitle','শিরোনাম',x.bnTitle,'text',false)+field('bnObjective','শেখার লক্ষ্য',x.bnObjective,'text',false)+field('bnBody','পাঠ',x.bnBody,'area',false)+field('bnQuestion','প্রশ্ন',q.bnQuestion,'area',false))+
     field('resource','HTTPS resource or video',x.resource,'url',false)+
     (k.stages.length?select('stage','Related milestone',[['','None'],...k.stages],x.stage,false):'')+
     tick('required','Required for completion',x.required!==false)+
@@ -166,16 +236,19 @@ async function outline(c,k){
   }).join('')
   const access=c.flags.director?panel('Course access',action('settings',base+
     field('instructor','Assigned instructor',k.instructor,'email',false)+
+    (k.mode==='open'?hidden('listingForm','yes')+tick('listed','List the published edition in the public Learning hub',!!k.listed):'')+
     days(k.days)+date('due','Target date',k.due)+tick('closed','Pause new direct enrolments and invitations',k.closed)+
     '<small>Duration changes apply to new enrolments. The target is a reminder, not an access cut-off.</small>','Update settings')):''
   return `<div id="outline" class="lp-cols"><div>${panel('Curriculum',rows||noRows('Add the first lesson to begin.'))}
     ${aiForm({cid:k.id})}${panel('New lesson',lessonEditor(k))}${upload}
     ${c.params.get('preview')==='import'&&preview?.revision===k.revision?panel('Review import',preview.rows.map(r=>line(title(r.title,escp(r.body)),pill(k.lessons.some(x=>x.id===r.id)?'Update':'New'))).join('')+action('applyImport',base,'Confirm import',true)):''}</div>
-    <div>${panel('Draft details',action('description',base+field('title','Course title',k.title)+field('summary','Summary',k.summary,'area'),'Save draft'))}
+    <div>${panel('Draft details',action('description',base+field('title','Course title',k.title)+field('summary','Summary',k.summary,'area')+field('bnSummary','বাংলা সারাংশ',k.bnSummary,'area',false),'Save draft'))}
     ${panel('Release',escp(k.version?'Edition '+k.version+' is live. Changes apply to future learners.':'This draft is private.')+
       link(courseUrl(k.id)+'?tab=preview','Preview as student')+
       (c.flags.director&&k.lastRelease!==k.revision&&k.lessons.length?action('publish',base,'Publish edition '+(k.version+1),true):''))}
-    ${access}</div></div>`
+    ${access}
+    ${c.flags.director&&k.mode==='open'&&k.published?panel('Business training',escp('Create a private draft from the published edition. No members or grades are copied.')+
+      action('teamCopy',hidden('cid',k.id)+quantity(),'Create team draft',true)):''}</div></div>`
 }
 async function teaching(c,id){
   const {db,user,role}=c
@@ -200,10 +273,10 @@ async function teaching(c,id){
   const tab=safeTab(c,options)
   let body=''
   if(tab==='outline')body=await outline(c,k)
-  if(tab==='preview')body=panel(k.title,escp(k.summary)+k.lessons.map(l=>details(l.section+' · '+l.title,escp(l.body)+(l.resource?link(l.resource,'Resource'):'')+
-    (l.quiz?escp(l.quiz.question)+(l.quiz.options||[]).map(escp).join(''):''))).join(''))
+  if(tab==='preview')body=panel(k.title,escp(k.summary)+k.lessons.map(l=>details(l.section+' · '+l.title,escp(local(c,l,'body'))+((k.id===slug||k.source===slug)?casebook(c,l):'')+(l.resource?link(l.resource,'Resource'):'')+
+    (l.quiz?escp(local(c,l.quiz,'question'))+(l.quiz.rubric?markingGuide(c,l.quiz.rubric):'')+(l.quiz.options||[]).map(escp).join(''):''))).join(''))
   if(tab==='people'){
-    body=panel('Course roster',await list(members,async e=>{
+    body=await cohortStats(c,members)+panel('Course roster',await list(members,async e=>{
       const s=await progress(db,e)
       const control=c.flags.director&&!e.org?details('Adjust access',action('access',
         ids({eid:e.id,changed:e.changed})+date('expires','Access ends',e.expires?new Date(e.expires).toISOString():'')+
@@ -215,9 +288,9 @@ async function teaching(c,id){
     const rows=await list(members,async e=>{
       const s=await progress(db,e)
       return s.lessons.map(l=>l.history.filter(a=>a.state==='Awaiting marking').map(a=>
-        panel(e.name+' · '+l.title,escp(l.quiz.question)+note('Pass mark '+l.quiz.pass+'%')+escp(a.answer)+
+        panel(e.name+' · '+l.title,escp(local(c,l.quiz,'question'))+note('Attempt '+a.number+' · Submitted '+when(a.submitted)+' · Pass mark '+l.quiz.pass+'%')+escp(a.answer)+
           (e.owner===user?noRows('Requires independent marking.'):action('grade',ids({cid:id,attempt:a.id})+
-          field('score','Score out of 100','','number',true,'min="0" max="100"')+field('comment','Feedback','','area'),'Publish result',true)))).join('')).join('')
+          (l.quiz.rubric?markingGuide(c,l.quiz.rubric)+fields(l.quiz.rubric.map(([name,bn,max],i)=>field('mark'+i,c.l(name,bn)+' / '+max,'','number',true,'min="0" max="'+max+'"')).join(''))+'<output data-total>0 / 100</output>':field('score','Score out of 100','','number',true,'min="0" max="100"'))+field('comment','Feedback','','area',true,'maxlength="1500"'),'Publish result',true)))).join('')).join('')
     })
     body=rows||empty('All caught up','Written answers will appear here for review.')
   }
@@ -248,7 +321,10 @@ async function administration(c){
     const missing=accepted.filter(a=>!a.mentor)
     const unlinked=accepted.filter(a=>!entries.some(e=>e.app===a.id))
     const states=await Promise.all(entries.filter(active).map(e=>progress(db,e)))
-    body=boxes([['Active enrolments',states.length],['Ready or certified',states.filter(ready).length],['Awaiting review',pending.length],['Unassigned mentors',missing.length]])+
+    const marking=states.flatMap(s=>s.lessons.flatMap(x=>x.history.filter(a=>a.state==='Awaiting marking')))
+    const queue=courses.map(k=>({k,count:marking.filter(a=>a.cid===k.id).length})).filter(x=>x.count)
+    body=boxes([['Active enrolments',states.length],['Ready or certified',states.filter(ready).length],['Awaiting review',pending.length+marking.length],['Unassigned mentors',missing.length]])+
+      (queue.length?panel('Written work to mark',queue.map(({k,count})=>line(title(k.title,pill(count+' waiting')),link(courseUrl(k.id)+'?tab=reviews','Open marking'))).join('')):'')+
       cols(panel('Research reviews',pending.map(m=>{
         const a=accepted.find(x=>x.id===m.app)
         return a?line(title(a.name,escp(m.stage+' · '+day(m.submitted))),link('/workspace/'+a.reference,'Review')):''

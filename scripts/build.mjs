@@ -10,6 +10,9 @@ for (const dir of ['src', 'api', 'public/assets', 'scripts']) {
 for (const name of [
   ...photos.map((n) => 'images/' + n + '.jpg'),
   'site.css',
+  'courses.css',
+  'images/shalik.svg',
+  'shalik-workbook.txt',
   'field.js',
   'client.js',
   'portal.js',

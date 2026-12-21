@@ -158,3 +158,16 @@
     }
   }
 }
+
+for(const report of document.querySelectorAll('[data-report]')){
+  const refresh=()=>report.form.querySelector('[data-length]').textContent=report.value.length+' / 4000'
+  report.addEventListener('input',refresh)
+  refresh()
+}
+for(const total of document.querySelectorAll('output[data-total]')){
+  const calculate=()=>{
+    total.value=[...total.form.querySelectorAll('input[name^="mark"]')].reduce((n,input)=>n+Number(input.value),0)+' / 100'
+  }
+  total.form.addEventListener('input',calculate)
+  calculate()
+}

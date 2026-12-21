@@ -30,6 +30,18 @@ export async function learningAction(d,ctx){
     check(c,'Course not found.',404)
     return c
   }
+  if(action==='teamCopy'){
+    const source=await adminCourse()
+    check(source.mode==='open' && source.published,'Select a published open course.',409)
+    const r=await db.get('release',source.published)
+    check(r?.owner===source.id,'Published edition is missing.',409)
+    const copy={id:shortCode(),mode:'team',title:r.title+' (team)',summary:r.summary,
+      bnSummary:r.bnSummary,source:source.id,capacity:num(val('capacity'),1,10000),days:0,
+      stages:[],lessons:r.lessons,instructor:'',version:0,revision:0,published:'',closed:false}
+    await db.set('course',copy.id,copy)
+    await log('copied published edition for team',copy.id)
+    return go(studio(copy.id))
+  }
   if(action==='course'){
     const pair=opt('pair')
     const instructorDraft=role==='instructor'&&!pair
@@ -61,6 +73,7 @@ export async function learningAction(d,ctx){
     const due=opt('due')
     check(!due||Number.isFinite(Date.parse(due)),'Check the deadline.')
     await db.set('course',c.id,{...c,instructor,days:days(),due,closed:d.closed==='yes',
+      listed:c.mode==='open' && (d.listingForm==='yes'? d.listed==='yes':!!c.listed),
       revision:c.revision+1,lastRelease:c.lastRelease===c.revision?c.revision+1:c.lastRelease})
     await log('updated access and instructor',c.id)
     return go(studio(c.id),instructor && instructor!==c.instructor?
@@ -70,6 +83,11 @@ export async function learningAction(d,ctx){
     const c=await adminCourse()
     same(d.revision,c.revision)
     check(c.lastRelease!==c.revision,'This version has already been released.',409)
+    if(c.id==='ai-search-marketing'||c.source==='ai-search-marketing'){
+      const final=c.lessons.at(-1)
+      check(final?.required&&final.quiz?.rubric&&final.quiz.type==='written'&&!final.quiz.minutes,
+        'Keep the untimed, required report as the last lesson.',409)
+    }
     const result=await publish(db,c,user)
     await log('published release',result.published)
     return go(studio(c.id))
@@ -91,20 +109,24 @@ export async function learningAction(d,ctx){
     if(action==='description'){
       c.title=val('title',140)
       c.summary=val('summary',1200)
+      if('bnSummary' in d)c.bnSummary=opt('bnSummary',1200)
     }else if(action==='lesson'){
       if(d.lesson)check(index>=0,'Lesson not found.',404)
       const lesson={id:lessons[index]?.id||token(6),title:val('title',120),section:val('section',64),
-        body:val('body',12000),resource:url(opt('resource',800)),required:d.required==='yes',
+        body:val('body',12000),bnBody:opt('bnBody',12000),bnTitle:opt('bnTitle',120),
+        objective:opt('objective',280),bnObjective:opt('bnObjective',280),
+        minutes:d.duration?num(d.duration,1,1440):0,resource:url(opt('resource',800)),required:d.required==='yes',
         stage:choice(d.stage||'',['',...c.stages])}
       if(d.type && d.type!=='none'){
         const type=choice(d.type,['choice','written'])
-        const quiz={type,question:val('question',1500),limit:num(val('limit'),1,20),
+        const quiz={type,question:val('question',1500),bnQuestion:opt('bnQuestion',1500),limit:num(val('limit'),1,20),
           minutes:num(val('minutes'),0,240),pass:num(val('pass'),1,100)}
         if(type==='choice'){
           quiz.options=csvRows(val('options',1800))
           check(quiz.options.length>=2 && quiz.options.length<=8 && new Set(quiz.options).size===quiz.options.length,'Provide 2–8 distinct options.')
           quiz.correct=num(val('correct'),1,quiz.options.length)
         }
+        if(type==='written' && lessons[index]?.quiz?.rubric)quiz.rubric=lessons[index].quiz.rubric
         lesson.quiz=quiz
       }
       if(index<0)lessons.push(lesson)
@@ -245,7 +267,16 @@ export async function learningAction(d,ctx){
     await log('changed sharing',e.id)
     return go('/dashboard/certificates')
   }
-  if(['done','start','submit'].includes(action)){
+  if(action==='practice'){
+    const e=await entry()
+    check(active(e)&&!e.practice,'Practice is unavailable or already complete.',409)
+    const s=await progress(db,e)
+    check(s.lessons.some(x=>x.quiz?.rubric&&x.history.some(a=>a.submitted)),'Submit your report before the practice check.',409)
+    const response=choice(d.response,['full','conditional','guess'])
+    await db.set('enrol',e.id,{...e,practice:{response,correct:response==='conditional',at:now}})
+    return go(room(e.id)+'/'+s.lessons.find(x=>x.quiz?.rubric).id+'#practice')
+  }
+  if(['done','start','draft','submit'].includes(action)){
     const e=await entry()
     check(active(e),'Access expired. Contact the programme team.',403)
     const state=await progress(db,e)
@@ -253,11 +284,14 @@ export async function learningAction(d,ctx){
     check(l,'Lesson not found.',404)
     const here=room(e.id)+'/'+l.id
     if(action==='done'){
+      if(l.quiz?.rubric)check(l.passed,'Pass the report before finishing this lesson.',409)
       await db.set('enrol',e.id,{...e,done:[...new Set([...e.done,l.id])],activity:now})
-      return go(here)
+      const next=state.lessons.find(x=>x.required && !x.completed && x.id!==l.id)
+      return go(d.advance==='yes'?(next?room(e.id)+'/'+next.id:'/dashboard/certificates'):here)
     }
     const q=l.quiz,attempt=l.history[0]
     check(q&&!l.passed,'No quiz required.',409)
+    if(q.rubric)check(state.lessons.every(x=>x.id===l.id||!x.required||x.completed),'Complete the other required lessons first.',409)
     if(action==='start'){
       check(!attempt||attempt.state==='Retry'||(attempt.state==='Started'&&attempt.until&&now>=attempt.until),'An attempt is already in progress.',409)
       check(l.history.length<q.limit,'Attempt limit reached.',409)
@@ -268,16 +302,21 @@ export async function learningAction(d,ctx){
       check(attempt?.id===d.attempt && attempt.state==='Started','This attempt has already closed.',409)
       check(!attempt.until||now<attempt.until,'Time expired. Reload to check remaining attempts.',409)
       const answer=val('answer',4000)
+      if(action==='draft'){
+        check(q.type==='written','This question does not accept a draft.')
+        await db.set('attempt',attempt.id,{...attempt,draft:answer,savedAt:now})
+        return go(here+'#assessment')
+      }
       let score=null,status='Awaiting marking'
       if(q.type==='choice'){
         score=num(answer,1,q.options.length)===q.correct?100:0
         status=score>=q.pass?'Passed':'Retry'
       }
-      await db.set('attempt',attempt.id,{...attempt,answer,score,state:status,submitted:now})
+      await db.set('attempt',attempt.id,{...attempt,draft:undefined,answer,score,state:status,submitted:now})
       await log('quiz submitted',attempt.id)
     }
     await db.set('enrol',e.id,{...e,activity:now})
-    return go(here)
+    return go(here+(q.rubric?'#assessment':''))
   }
   if(action==='grade'){
     const c=await course(),a=await db.get('attempt',val('attempt'))
@@ -285,11 +324,12 @@ export async function learningAction(d,ctx){
     const e=await db.get('enrol',a.owner)
     check(e&&!e.removed&&user!==e.owner,'You cannot grade this attempt.',403)
     const lesson=(await db.get('release',e.release)).lessons.find(l=>l.id===a.lesson)
-    const score=num(val('score'),0,100)
+    const marks=lesson.quiz.rubric?.map((row,i)=>num(val('mark'+i),0,row[2]))
+    const score=marks?marks.reduce((a,b)=>a+b,0):num(val('score'),0,100)
     const state=score>=lesson.quiz.pass?'Passed':'Retry'
-    await db.set('attempt',a.id,{...a,state,score,comment:val('comment',1500),gradedBy:user,gradedAt:now})
+    await db.set('attempt',a.id,{...a,state,score,marks,comment:val('comment',1500),gradedBy:user,gradedAt:now})
     await log('graded answer',a.id)
-    return go(studio(c.id)+'?tab=reviews',await notice(db,e.owner,'Quiz feedback','Review your result and feedback.',room(e.id)+'/'+a.lesson))
+    return go(studio(c.id)+'?tab=reviews',await notice(db,e.owner,marks?'Report feedback':'Quiz feedback','Review your result and feedback.',room(e.id)+'/'+a.lesson))
   }
   if(action==='access'){
     director()

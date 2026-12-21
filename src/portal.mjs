@@ -280,9 +280,12 @@ async function dashboard(c) {
   for(const enrolment of current.slice(0,3)){
     const s=await progress(c.db,enrolment)
     if(ready(s)||!s.next||s.finished===s.total)continue
+    const work=s.next.history[0]
+    const label=work?.state==='Awaiting marking'?c.l('Check review status','মূল্যায়নের অবস্থা'):
+      work?.state==='Retry'?c.l('See feedback','মন্তব্য দেখুন'):c.l('Open lesson','পাঠ খুলুন')
     resume=`<div class="resume-course"><div>${kicker(c.l('Continue learning','কোর্স চালিয়ে যান'))}<h2>${esc(s.release.title)}</h2>
-      <p>${esc(s.next.title)}</p><progress max="100" value="${s.percent}" aria-label="Course progress"></progress> <small>${s.percent}%</small></div>
-      ${button('/student/'+enrolment.id+'/'+encodeURIComponent(s.next.id),c.l('Open lesson','পাঠ খুলুন'))}</div>`
+      <p>${esc(c.bn&&s.next.bnTitle||s.next.title)}</p><progress max="100" value="${s.percent}" aria-label="Course progress"></progress> <small>${s.percent}%</small></div>
+      ${button('/student/'+enrolment.id+'/'+encodeURIComponent(s.next.id)+(s.next.quiz?.rubric?'#assessment':''),label)}</div>`
     break
   }
   const stats=[[c.l('Applications','আবেদন'),apps.length],[c.l('Enrolments','কোর্স'),courses.filter(e=>!e.removed).length],[c.l('Bookings','বুকিং'),bookings.length]]
@@ -290,7 +293,7 @@ async function dashboard(c) {
     `<div class="line"><div>${kicker(profile.name?c.l('Welcome, ','স্বাগতম, ')+profile.name:'AI4BD')}
     <h1>${c.l('My dashboard','আমার ড্যাশবোর্ড')}</h1></div>${apps.length?button('/apply','New application'):''}</div>
     <div class="lp-stats overview">${stats.map(([label,count])=>'<div><b>'+count+'</b><span>'+label+'</span></div>').join('')}</div>
-    ${resume}
+    ${resume||(!current.length&&!invited?link('/learn#courses',c.l('Browse short courses','স্বল্পমেয়াদি কোর্স দেখুন')):'')}
     ${invited?link('/student',invited+' invitation(s) awaiting your reply'):''}
     ${!credential?'<p class="hint-line">'+c.l('Set your sign-in password under Security.','নিরাপত্তা পেজে আপনার পাসওয়ার্ড সেট করুন।')+'</p>':''}`
     ) + section(

@@ -95,6 +95,12 @@ function repository(run) {
         )
       ).map(unpack)
     },
+    async seatsUsed(cid) {
+      const prop = key => cfg.url ? "(body::jsonb ->> '"+key+"')" : "json_extract(body,'$."+key+"')"
+      const [r]=await run(`SELECT count(*) AS total FROM ai4bd_records WHERE kind='enrol'
+        AND ${prop('cid')}=? AND COALESCE(CAST(${prop('removed')} AS TEXT),'false') NOT IN ('true','1')`, [cid])
+      return Number(r.total)
+    },
     async assignedAddress(email) {
       // A staff assignment, team or invitation belongs to the mailbox owner.
       const prop=key=>cfg.url?`(body::jsonb ->> '${key}')`:`json_extract(body,'$.${key}')`

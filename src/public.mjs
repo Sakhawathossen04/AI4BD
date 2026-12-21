@@ -1,5 +1,7 @@
 import { cfg, enabled, token } from './db.mjs'
 import { collections, base, labName, locate, tickets } from './catalog.mjs'
+import { courseList, courseDetails, shelf, pathFor } from './course-ui.mjs'
+import { slug, coursePath } from './marketing-course.mjs'
 import simulator from './simulator.mjs'
 import {
   esc,
@@ -339,7 +341,7 @@ function research(c) {
       section('FAQs', FAQs(c, 'research')),
   )
 }
-function programme(c, t) {
+async function programme(c, t) {
   const { l } = c,
     a = locate(t, c.bn)
   const stages = t.lab
@@ -378,6 +380,9 @@ function programme(c, t) {
           ],
         ]),
       ) +
+      (t.id==='ai-marketing'&&(await shelf(c.db,slug)).length?
+        '<div class="wrap sc-nudge">'+kicker(l('Short course','স্বল্পমেয়াদি কোর্স'))+
+        link(coursePath,l('Try AI Search & Marketing Workflows first','আগে ছোট কোর্সটি দেখুন'))+'</div>':'')+
       section(
         l('Learning milestones', 'শেখার ধাপ'),
         `<ol class="timeline">${a.modules
@@ -624,13 +629,13 @@ async function collection(c, type, part) {
       )
   return page(
     label,
-    intro(
+    (type==='learn'?await courseList(c):intro(
       path.startsWith('/research') ? labName : 'AI4BD',
       label,
       sub,
       button(...actions[type]),
       im,
-    ) +
+    )) +
       section(
         '',
         filter +
@@ -1046,6 +1051,8 @@ export async function publicView(c) {
           ),
         ),
     )
+  const detail=/^\/learn\/courses\/([a-z0-9-]+)$/.exec(path)
+  if(detail)return courseDetails(c,detail[1])
   if (path === '/learn/bangla-ai-simulator')
     return page(
       'Bangla AI simulator',
@@ -1097,7 +1104,7 @@ export async function publicView(c) {
   }
   if (path === '/search') {
     const q = (params.get('q') || '').slice(0, 100),
-      res = searchIndex(c).filter((x) =>
+      res = [...(await shelf(c.db)).map(x=>({url:pathFor(x.id),title:x.r.title,tag:l('Short course','স্বল্পমেয়াদি কোর্স'),text:x.r.summary+' '+(x.r.bnSummary||'')})),...searchIndex(c)].filter((x) =>
         (x.title + ' ' + x.tag + ' ' + x.text)
           .toLowerCase()
           .includes(q.toLowerCase().trim()),

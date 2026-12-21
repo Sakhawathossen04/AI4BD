@@ -1,5 +1,7 @@
 # AI4BD --· Accelerate and AI4BD Research Labb..
 
+[Short course guide and pilot metrics](docs/COURSES_BN.md)
+
 [Neon setup and live checks in Bangla](NEON_BN.md) · Run `npm run check:live` to check configuration and form rendering.
 
 **Version 3.0** adds admission-linked learning, free enrolment, instructor and business workspaces, and completion certificates. [Portal guide in Bangla](PORTALS_BN.md) · [Operations](docs/PORTALS.md). For a disposable, populated walkthrough run `npm run demo` with Node 24.

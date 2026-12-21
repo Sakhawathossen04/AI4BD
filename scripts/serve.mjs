@@ -1,7 +1,9 @@
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import handler, { secure } from '../src/server.mjs'
-import { cfg, enabled, close } from '../src/db.mjs'
+import { cfg, enabled, close, practice, write } from '../src/db.mjs'
+import { installPilot } from '../src/marketing-course.mjs'
+if (practice && !cfg.url && process.env.NODE_ENV !== 'test') await write(installPilot)
 const types = {
   js: 'text/javascript',
   css: 'text/css',

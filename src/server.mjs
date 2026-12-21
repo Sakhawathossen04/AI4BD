@@ -14,6 +14,7 @@ import {
 } from './db.mjs'
 import { requiresClaim } from './identity.mjs'
 import { catalog, roleFor, base } from './catalog.mjs'
+import { shelf, pathFor } from './course-ui.mjs'
 import { publicView, knownPaths } from './public.mjs'
 import { portal } from './portal.mjs'
 import { reminders } from './reminders.mjs'
@@ -263,7 +264,7 @@ export default async function handler(req, res) {
     const [cat, role] = await Promise.all([catalog(db), roleFor(db, user)])
     if (path === '/sitemap.xml') {
       const urls = indexed
-        ? paths(cat)
+        ? [...paths(cat),...(await shelf(db)).map(x=>pathFor(x.id))]
             .filter((p) => !privatePaths.includes(p))
             .flatMap((p) => [p, '/bn' + p])
         : []

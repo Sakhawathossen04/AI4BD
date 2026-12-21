@@ -37,7 +37,7 @@ export async function publish(db,c,user) {
   check(c.lessons.some(l=>l.required),'Include a required lesson.')
   const version = c.version+1
   const id = c.id+'-'+version
-  await db.set('release',id,{title:c.title,summary:c.summary,lessons:c.lessons,stages:c.stages,
+  await db.set('release',id,{title:c.title,summary:c.summary,bnSummary:c.bnSummary,lessons:c.lessons,stages:c.stages,
     version,by:user,publishedAt:Date.now()},c.id)
   const next={...c,version,published:id,revision:c.revision+1,lastRelease:c.revision+1}
   await db.set('course',c.id,next)
