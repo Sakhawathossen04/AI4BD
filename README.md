@@ -1,4 +1,4 @@
-# AI4BD · Accelerate and AI4BD Research Labb..
+# AI4BD --· Accelerate and AI4BD Research Labb..
 
 [Neon setup and live checks in Bangla](NEON_BN.md) · Run `npm run check:live` to check configuration and form rendering.
 
