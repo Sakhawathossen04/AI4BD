@@ -131,6 +131,23 @@ test('Public routes, static references, canonical links and bilingual navigation
   assert.match(await get('/search?q=Bangla'), /Bangla AI simulator/)
   await get('/absent', '', 404)
 })
+test('Home and portals leave the four workspace choices to sign-in in both languages', async () => {
+  for (const prefix of ['', '/bn']) {
+    const main = async path => (await get(prefix + path)).match(/<main id="main">([\s\S]*?)<\/main>/)[1]
+    const home = await main('/')
+    const portals = await main('/portals')
+    for (const body of [home, portals]) {
+      assert.doesNotMatch(body, /class="workspaces"|Member portals|সদস্য পোর্টাল|href="(?:\/bn)?\/demo\//)
+    }
+    for (const path of ['/programs', '/research', '/learn/bangla-ai-simulator'])
+      assert.ok(home.includes(`href="${prefix}${path}"`))
+    for (const path of ['/login', '/signup'])
+      assert.ok(portals.includes(`href="${prefix}${path}"`))
+    const login = await main('/login')
+    for (const path of ['/student', '/teaching', '/business', '/admin'])
+      assert.ok(login.includes(`href="${prefix}${path}"`))
+  }
+})
 test('Time boundaries for unpublished, paused, upcoming, open and closed', () => {
   const c = {
     published: true,

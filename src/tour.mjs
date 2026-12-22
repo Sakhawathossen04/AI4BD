@@ -1,24 +1,18 @@
-import { button, esc, form, hidden, image, intro, kicker, link, page, section, select } from './ui.mjs'
+import { button, esc, form, hidden, intro, kicker, link, page, section, select } from './ui.mjs'
 import { check } from './db.mjs'
 
 const roles = [
-  ['student', 'Student', 'শিক্ষার্থী', '/student', 'student', 'Enrol, work through lessons, submit projects and collect certificates.', 'কোর্সে ভর্তি, পাঠ, প্রকল্প জমা ও সনদ।'],
-  ['instructor', 'Instructor', 'শিক্ষক', '/teaching', 'mentor', 'Build lessons, review submissions and give individual feedback.', 'পাঠ তৈরি, জমা দেওয়া কাজ মূল্যায়ন ও মতামত।'],
-  ['business', 'Business', 'প্রতিষ্ঠান', '/business', 'partners', 'Allocate training seats, invite colleagues and monitor progress.', 'আসন বরাদ্দ, সহকর্মীদের আমন্ত্রণ ও অগ্রগতি পর্যবেক্ষণ।'],
-  ['admin', 'Admin', 'অ্যাডমিন', '/admin', 'campus', 'Manage admissions, assign roles and approve certificates.', 'ভর্তি, দায়িত্ব বণ্টন ও সনদ অনুমোদন।'],
+  ['student', 'Student', '/student'],
+  ['instructor', 'Instructor', '/teaching'],
+  ['business', 'Business', '/business'],
+  ['admin', 'Admin', '/admin'],
 ]
-export function portalCards({l,user}) {
-  return '<div class="workspaces">'+roles.map(([key,en,bn,url,img,copy,local])=>
-    `<article><div class="ws-image">${image(img)}</div><div class="ws-copy"><h3>${l(en,bn)}</h3><p>${l(copy,local)}</p><div>${link(url,user?l('Open portal','পোর্টাল খুলুন'):l('Sign in','লগইন'))}<a class="ws-preview" href="/demo/${key}">${l('Try demo','ডেমো দেখুন')}</a></div></div></article>`
-  ).join('')+'</div>'
-}
 export function portalIndex(c) {
   const {l}=c
   return page('AI4BD portals', intro('AI4BD  /  Portals',l('Choose your workspace','আপনার পোর্টাল বেছে নিন'),
     c.user?l('Choose your workspace.','আপনার পোর্টাল খুলুন।'):l('Create an account with a password. Teaching, business and admin access require an invitation or an assigned role.', 'পাসওয়ার্ড দিয়ে অ্যাকাউন্ট খুলুন। শিক্ষক, প্রতিষ্ঠান ও অ্যাডমিন পোর্টালে অনুমোদন প্রয়োজন।'),
     c.user ? button('/dashboard',l('My dashboard','ড্যাশবোর্ড'))+button('/notifications',l('Notifications','বার্তা'),'outline') :
-      button('/login',l('Sign in','লগইন'))+button('/signup',l('Create an account','অ্যাকাউন্ট খুলুন'),'outline'))+
-    section(l('Member portals','সদস্য পোর্টাল'),portalCards(c),link('/demo/business',l('Start the guided demo','ডেমো শুরু করুন'))))
+      button('/login',l('Sign in','লগইন'))+button('/signup',l('Create an account','অ্যাকাউন্ট খুলুন'),'outline')))
 }
 
 // A fictional shared journey in one browser. The only state is a step number.
@@ -48,7 +42,7 @@ export function advanceTour(d,req,res,live){
 export function guidedTour(c){
   const role=roles.find(([key])=>c.path==='/demo/'+key)
   if(!role) return null
-  const [key,title,,url]=role, i=c.tourStep, [next,task,description,cta]=steps[i]
+  const [key,title,url]=role, i=c.tourStep, [next,task,description,cta]=steps[i]
   const active=roles.find(r=>r[0]===next)
   const tabs=roles.map(([k,t])=>`<a href="/demo/${k}" ${k===key?'aria-current="page"':''}>${t}</a>`).join('')
   const [heading,summary]={
