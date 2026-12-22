@@ -15,7 +15,8 @@ test('Deployment checker requires a connected database and password forms and re
   const fake=(ready,skip='')=>async url=>url.endsWith('health/ready')
     ? Response.json({ok:ready,storage:ready?'connected':'missing',authentication:'configured'})
     : new Response(url.endsWith(skip)&&skip?'Unavailable':url.endsWith('/forgot-password')?'<form data-action="code"></form><form data-action="verify"></form>':
-      '<form data-action="'+(url.endsWith('/signup')?'register':'password')+'"><input type="password"></form>')
+      '<form data-action="'+(url.endsWith('/signup')?'register':'password')+'"><input type="password">'+
+      (url.endsWith('/signup')?['student','instructor','business','admin'].map(k=>`<input type="radio" name="workspace" value="${k}" required>`).join(''):'')+'</form>')
   assert.equal(await checkSite(fake(true)),true)
   assert.equal(await checkSite(fake(false)),false)
   assert.equal(await checkSite(fake(true,'/admin')),false)

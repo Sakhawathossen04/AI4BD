@@ -78,6 +78,8 @@ The database stores versioned records for drafts and milestones with keys for ty
 
 ## Password accounts
 
+Choose one workspace on /signup. Student, Instructor, Business customer and Admin registrations are grouped in the [workspace directory](docs/WORKSPACES.md). Only the configured administrator can browse all groups at /admin?tab=workspaces. Existing assignments control access.
+
 At /signup enter your name, email, international phone number, country and a password of at least 15 characters. A username is optional. The server hashes the password with salted scrypt and starts a session. New accounts begin with student access and an unverified email. Use /account/profile to add or change your username. Use /login or your portal with either email or username and your password. Normal registration, login and password changes send no code. Earlier passwords remain valid, including accounts that previously used two-step sign-in.
 
 At /account/security, use your current password to change it. /forgot-password is the only code flow. A valid code authorises a password reset, revokes sessions and requires a fresh login. Neon Auth supplies the email proof only. Its provider session is never used as an AI4BD login. Old login codes cannot be used for recovery. Reserved admin, staff and invited addresses cannot be self-registered. Use Forgot password to initialise a reserved account or confirm ownership after a new assignment to a previously unverified address. Staff access still depends on the assignment. Do not treat an unverified email address as proof of identity.

@@ -1,6 +1,7 @@
 import {returnPath,withReturn} from './return-path.mjs'
 import {canRecover,hash,neonLogin} from './db.mjs'
 import {occupations,interests} from './identity.mjs'
+import {workspaces,workspaceForPath} from './workspaces.mjs'
 import {button,esc,field,fields,form,hidden,kicker,link,note,page,panel,section,select,tick} from './ui.mjs'
 
 function usernameField(c,value=''){
@@ -13,6 +14,17 @@ export function passwordFields(c,signup=false){
   const inputs=field(signup?'password':'newPassword',signup?l('Password','পাসওয়ার্ড'):l('New password','নতুন পাসওয়ার্ড'),'','password',true,attrs)+
     field('confirmPassword',l('Confirm password','পাসওয়ার্ড আবার লিখুন'),'','password',true,attrs)
   return (signup?fields(inputs):inputs)+'<small>'+l('Use at least 15 characters. A phrase of several words works well.','অন্তত ১৫ অক্ষর দিন। কয়েকটি শব্দ মিলিয়ে পাসওয়ার্ড বানাতে পারেন।')+'</small>'
+}
+export function workspaceField(c,target='') {
+  const {l}=c
+  const selected=workspaceForPath(target)
+  return `<fieldset class="signup-workspace" aria-describedby="workspace-help">
+    <legend>${l('Choose your workspace','আপনার ওয়ার্কস্পেস বেছে নিন')} <span aria-hidden="true">*</span></legend>
+    <div>${workspaces.map(w=>`<label><input type="radio" name="workspace" value="${w.key}" required${selected===w.key?' checked':''}>
+      ${l(w.en,w.bn)}</label>`).join('')}</div>
+    <small id="workspace-help">${l('Student access starts immediately. Instructor, business and admin access require a separate assignment from AI4BD.',
+      'শিক্ষার্থী হিসেবে এখনই শুরু করতে পারবেন। শিক্ষক, ব্যবসায়িক গ্রাহক ও অ্যাডমিনের বিশেষ অনুমতি আলাদাভাবে AI4BD দেয়।')}</small>
+  </fieldset>`
 }
 export function memberFields(c,profile={},signup=false){
   const l=c.l
@@ -69,7 +81,7 @@ export async function profilePage(c){
   if(c.onboarding)return page('Complete registration',section('',`<div class="split formpage lp-login">
     <div>${kicker('AI4BD / Email verified')}<h1>${c.l('Complete your profile','প্রোফাইল পূরণ করুন')}</h1>
     ${link('/privacy','Privacy notice')}${form('logout','','Sign out','mini')}</div>
-    ${panel('Your details',form('details',memberFields(c),c.l('Create account','অ্যাকাউন্ট খুলুন')))}</div>`,'','auth-section registration'))
+    ${panel('Your details',form('details',workspaceField(c)+memberFields(c),c.l('Create account','অ্যাকাউন্ট খুলুন')))}</div>`,'','auth-section registration'))
   const id=hash(c.user)
   const account=await c.db.get('account',id)
   const p=await c.db.get('profile',id)||{},contact=await c.db.get('contact',id)||{}

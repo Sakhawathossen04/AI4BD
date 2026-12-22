@@ -1,6 +1,7 @@
 import {returnPath,withReturn} from './return-path.mjs'
 import {active,progress,ready} from './learning.mjs'
-import {memberFields,passwordFields,profilePage,security} from './account-ui.mjs'
+import {memberFields,passwordFields,profilePage,security,workspaceField} from './account-ui.mjs'
+import {workspaceNotice} from './workspace-ui.mjs'
 import { cfg, canSign, hash, check } from './db.mjs'
 import {
   locate,
@@ -63,7 +64,7 @@ function login(c) {
   params.delete('updated')
   const query=params.size?'?'+params:''
   const target=returnPath(signup||c.path==='/login'?params.get('next'):c.path+query)
-  const body=signup?form('register',memberFields(c,{},true)+passwordFields(c,true)+hidden('next',target)+
+  const body=signup?form('register',workspaceField(c,target)+memberFields(c,{},true)+passwordFields(c,true)+hidden('next',target)+
     '<small>'+l('How we use your information','তথ্য ব্যবহারের নিয়ম')+' · '+link('/privacy',l('Privacy notice','গোপনীয়তা'))+'</small>',
     l('Create account','অ্যাকাউন্ট খুলুন')):
     form('password',field('identifier',l('Email or username','ইমেইল অথবা ইউজারনেম'),'','text',true,
@@ -269,9 +270,9 @@ function applicationCard(a, c) {
  ${a.status === 'offered' ? `<div class="buttons">${form('respond', idField(a.id) + hidden('status', 'accepted'), 'Accept offer', 'confirm') + form('respond', idField(a.id) + hidden('status', 'declined'), 'Decline', 'confirm')}</div>` : transitions[a.status] ? form('respond', idField(a.id) + hidden('status', 'withdrawn'), 'Withdraw application', 'secondary-form confirm') : ''}</article>`
 }
 async function dashboard(c) {
-  const [apps, bookings, profiles, requests, courses, credential, invitations] = await Promise.all([
+  const [apps, bookings, profiles, requests, courses, credential, invitations, workspace] = await Promise.all([
     ...['application','booking','profile','ticket','enrol'].map(k=>c.db.list(k,c.user)),
-    c.db.get('credential',hash(c.user)),c.db.list('seat')
+    c.db.get('credential',hash(c.user)),c.db.list('seat'),workspaceNotice(c)
   ])
   const profile=profiles[0]||{}
   const invited=invitations.filter(s=>s.email===c.user&&s.status==='Invited').length
@@ -292,6 +293,7 @@ async function dashboard(c) {
   return page('Dashboard',section('',
     `<div class="line"><div>${kicker(profile.name?c.l('Welcome, ','স্বাগতম, ')+profile.name:'AI4BD')}
     <h1>${c.l('My dashboard','আমার ড্যাশবোর্ড')}</h1></div>${apps.length?button('/apply','New application'):''}</div>
+    ${workspace}
     <div class="lp-stats overview">${stats.map(([label,count])=>'<div><b>'+count+'</b><span>'+label+'</span></div>').join('')}</div>
     ${resume||(!current.length&&!invited?link('/learn#courses',c.l('Browse short courses','স্বল্পমেয়াদি কোর্স দেখুন')):'')}
     ${invited?link('/student',invited+' invitation(s) awaiting your reply'):''}

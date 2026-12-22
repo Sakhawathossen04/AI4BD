@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import { randomBytes, createHash, randomInt } from 'node:crypto'
 import { resolve, dirname } from 'node:path'
+import { workspaceSchema, workspaceRepository, inferSql } from './workspace-store.mjs'
 const e = process.env
 if (
   !e.VERCEL &&
@@ -74,6 +75,7 @@ function repository(run) {
         }
       : null
   return {
+    ...workspaceRepository(run, cfg),
     async get(kind, id) {
       return unpack(
         (
@@ -190,6 +192,10 @@ async function init() {
       await sql.begin(async (q) => {
         await q.unsafe('SELECT pg_advisory_xact_lock(4563490)')
         for (const stmt of schema) await q.unsafe(stmt)
+        const [installed] = await q.unsafe("SELECT to_regclass('ai4bd_workspace_directory') AS directory")
+        if (!installed.directory)
+          for (const stmt of workspaceSchema(true)) await q.unsafe(stmt)
+        await run(q)(inferSql(true), [cfg.admin])
       })
     } catch (error) {
       await sql.end({timeout:1}).catch(() => {})
@@ -209,8 +215,10 @@ async function init() {
   mkdirSync(dirname(cfg.file), { recursive: true, mode: 0o700 })
   const db = new DatabaseSync(cfg.file)
   connection = db
-  db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;')
+  db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON;')
   schema.forEach((s) => db.exec(s))
+  workspaceSchema(false).forEach(s => db.exec(s))
+  db.prepare(inferSql(false)).run(cfg.admin)
   const repo = repository(async (sql, args = []) =>
     db.prepare(sql).all(...args),
   )

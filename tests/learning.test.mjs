@@ -286,7 +286,7 @@ test('Public pilot: enrol, work privately, receive feedback, improve, certify an
   const target='/student?course='+cid
   const loginPage=await get('/login?next='+encodeURIComponent(target))
   assert.ok(loginPage.includes('name="next" value="'+target+'"'))
-  const signup=await post({action:'register',email:'bilingual@example.test',name:'Student Tester',phone:'+880 1700000000',country:'Bangladesh',password:'My test password 123!',confirmPassword:'My test password 123!',next:target})
+  const signup=await post({action:'register',workspace:'student',email:'bilingual@example.test',name:'Student Tester',phone:'+880 1700000000',country:'Bangladesh',password:'My test password 123!',confirmPassword:'My test password 123!',next:target})
   assert.equal(signup.path,target)
   const who=signup.sid
   assert.match(await get(target,who),/Enrol for free/)

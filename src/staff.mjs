@@ -1,4 +1,5 @@
 import { check } from './db.mjs'
+import { workspaceDirectory } from './workspace-ui.mjs'
 import {
   catalog,
   roles,
@@ -279,6 +280,7 @@ async function reporting(db) {
 export async function staff(c) {
   const { db, role, user } = c
   check(!['student','instructor'].includes(role), 'This workspace is for authorised staff.', 403)
+  if(c.params.get('tab')==='workspaces')check(role==='admin','Administrator access required.',403)
   const manage = allowed(role, 'director'),
     edit = allowed(role, 'director', 'editor'),
     review = allowed(role, 'reviewer', 'director', 'mentor'),
@@ -291,11 +293,13 @@ export async function staff(c) {
     ['inbox', 'Enquiries', inbox],
     ['events', 'Bookings', manage],
     ['reports', 'Insights', manage],
+    ['workspaces', c.l('Workspace accounts','ওয়ার্কস্পেস অ্যাকাউন্ট'), role === 'admin'],
     ['access', 'Access & mail', role === 'admin'],
   ].filter((v) => v[2])
   const tab = opts.find((x) => x[0] === c.params.get('tab'))?.[0] || opts[0][0]
   const cat = await catalog(db, true)
   let body = ''
+  if (tab === 'workspaces') body = await workspaceDirectory(c)
   if (tab === 'reports') body = await reporting(db)
   if (tab === 'intakes')
     body =
@@ -608,14 +612,12 @@ export async function staff(c) {
         )
         .join('') || none()
   if (tab === 'access') {
-    const accounts = await db.list('account',undefined,100),
-      people = await db.list('role'),
+    const people = await db.list('role'),
       mail = await db.list('mail', undefined, 150),
       audit = await db.list('audit', undefined, 100),
       subs = await db.list('subscriber')
     body =
-      details('Recent accounts',
-        accounts.map(a=>note(a.owner + (a.username?' · @'+a.username:'') + (a.verifiedAt?' · Email verified':' · Email unverified') + (a.lastLogin?' · Last sign in '+when(a.lastLogin):' · No sign-in yet'))).join('') || none()) +
+      link('/admin?tab=workspaces',c.l('View accounts by workspace','ওয়ার্কস্পেস অনুযায়ী অ্যাকাউন্ট দেখুন')) +
       details(
         'Team permissions',
         form(

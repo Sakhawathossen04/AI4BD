@@ -105,6 +105,41 @@
 .lp-login .auth-options {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:18px 0 0}
 .lp-login .auth-options a,.lp-login .auth-options button {font-size:15px}
 .lp-login input[name=code] {letter-spacing:.3em;font-size:22px;font-variant-numeric:tabular-nums}
+.lp-login .signup-workspace {border:0;margin:0 0 22px;padding:0;min-width:0}
+.signup-workspace legend {padding:0;margin-bottom:10px}
+.signup-workspace legend span {color:var(--red)}
+.signup-workspace>div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.signup-workspace label {margin:0;padding:12px;display:flex;align-items:center;gap:9px;cursor:pointer;line-height:1.4;border-radius:9px;border:1px solid #cfcac3;background:white;overflow-wrap:anywhere}
+.signup-workspace label:hover,.signup-workspace label:focus-within {border-color:var(--red)}
+.signup-workspace label:has(:checked) {background:#fff5f5;color:var(--red);border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+.signup-workspace input[type=radio] {width:17px;height:17px;min-height:0;margin:0;padding:0;flex:none;accent-color:var(--red)}
+.signup-workspace small {display:block;margin-top:11px;font-size:14px;line-height:1.5;color:var(--muted)}
+@media(max-width:480px){.signup-workspace>div {grid-template-columns:1fr}}
+.workspace-notice {background:white;border:1px solid var(--line);border-left:4px solid var(--red);margin:0 0 20px;padding:20px;border-radius:10px}
+.workspace-notice p,.signup-directory p {font-size:16px;margin:6px 0 12px}
+.signup-directory .line {align-items:baseline;flex-wrap:wrap;gap:10px}
+.signup-directory .line h2 {margin:0}
+.signup-directory .line a {color:var(--red);font-size:16px;font-weight:650}
+.signup-groups {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-block:24px}
+.signup-groups a {display:flex;flex-direction:column;justify-content:space-between;background:white;border:1px solid var(--line);border-radius:12px;padding:17px;line-height:1.3;font-size:15px;font-weight:600}
+.signup-groups a:hover {border-color:var(--red)}
+.signup-groups a[aria-current] {color:white;background:var(--red);border-color:var(--red)}
+.signup-groups b {font-size:32px;font-variant-numeric:tabular-nums;margin-top:12px}
+.signup-search {display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.signup-search label {flex:1 1 210px;margin:0}
+.signup-search button {min-height:48px}
+.signup-members {margin:0;padding:0;list-style:none;background:white;border:1px solid var(--line);border-radius:12px}
+.signup-members li {display:grid;grid-template-columns:1.6fr 1fr 1fr .8fr;gap:16px;padding:18px;font-size:15px;line-height:1.45}
+.signup-members li+li {border-top:1px solid var(--line)}
+.signup-members small {display:block;font-size:14px;color:var(--muted);margin-top:4px}
+.signup-directory .lp-tray:not(:empty) {margin-top:20px}
+@media(max-width:1080px){
+  .signup-groups,.signup-members li {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:540px){
+  .signup-members li {grid-template-columns:1fr;gap:10px}
+  .signup-groups a {padding:12px}
+}
 .account-steps {list-style:none;counter-reset:step;padding:0;margin:30px 0 0}
 .account-steps li {display:flex;align-items:center;gap:15px;font-size:17px;padding:11px 0;counter-increment:step}
 .account-steps li:before {content:counter(step);flex:0 0 32px;line-height:32px;background:#f2e3e3;color:var(--red);border-radius:50%;text-align:center;font-size:15px;font-weight:650}

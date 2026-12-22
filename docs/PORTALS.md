@@ -6,7 +6,9 @@ This package extends AI4BD main at `250ca771e4d2ecf172a61ae28e1d1366b1ef588b`. I
 
 | Path | Purpose |
 |---|---|
-| `/login` | Email challenge and workspace choices. A choice never grants a permission. |
+| `/login` | Email or username and password. Workspace tabs set a destination. |
+| `/signup` | A required Student, Instructor, Business customer or Admin choice. Permissions are assigned separately. |
+| `/admin?tab=workspaces` | [Workspace accounts](WORKSPACES.md) for the configured administrator. Includes counts, search and permission status. |
 | `/dashboard`, `/student` | Applications, accessible courses, opt-in invitations, open enrolment and learning. |
 | `/student/{id}/{lesson}` | Only the enrolled account can see the lesson. Duration and assessment limits are checked on the server. |
 | `/workspace/{reference}` | Existing evidence submissions, versioned feedback, mentor review. |

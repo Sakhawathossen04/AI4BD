@@ -1163,7 +1163,7 @@ export async function publicView(c) {
           ],
           [
             'Access and use',
-            'Programme staff process applications. Assigned reviewers and mentors have limited access. Professional profile sharing and newsletter subscriptions are separate choices.',
+            'We record the workspace you select when you register. The administrator can group accounts by this choice. Earlier accounts are grouped by existing assignments. Access to teaching, business and staff tools is assigned separately. Programme staff process applications. Assigned reviewers and mentors have limited access. Professional profile sharing and newsletter subscriptions are separate choices.',
           ],
           [
             'Courses, teams and credentials',

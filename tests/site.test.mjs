@@ -516,7 +516,7 @@ test('Return routes stay inside AI4BD and preserve supported selection fields',a
 
 
 const secret='Member fixture only for testing'
-const register=(email,more={})=>({action:'register',email,name:'New Fellow',phone:'+880 1712345678',
+const register=(email,more={})=>({action:'register',email,workspace:'student',name:'New Fellow',phone:'+880 1712345678',
   country:'Bangladesh',password:secret,confirmPassword:secret,...more})
 const signin=(identifier,password=secret)=>({action:'password',identifier,password})
 const recovery=email=>post({action:'code',intent:'recovery',email})

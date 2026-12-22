@@ -1,10 +1,15 @@
 import {returnPath,withReturn} from './return-path.mjs'
+import {isWorkspace, registrationDestination, workspaceForPath} from './workspaces.mjs'
 import { scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { cfg, canSign, canRecover, canMail, check, hash, token, otp, write, deliver, practice, neonLogin, database } from './db.mjs'
 import { sendNeonCode, verifyNeonCode } from './neon-login.mjs'
 
 export const occupations = ['Student','Professional','Researcher','Educator','Other']
+export function registrationWorkspace(data) {
+  check(isWorkspace(data.workspace), 'Choose a workspace to create your account.')
+  return data.workspace
+}
 export const interests = ['AI & Machine Learning','AI Product','AI for Everyone / Marketing','Research & development','Career development','Other']
 export function memberDetails(data,signup=false) {
   const required = (key, limit) => {
@@ -73,7 +78,10 @@ async function issue(db,email,session,account,next){
 }
 async function rotate(db,email,credential,verified,next){
   const key=hash(email),account=await db.get('account',key)
-  if(verified)await db.set('account',key,{...account,verifiedAt:Date.now()},email)
+  if(verified){
+    await db.set('account',key,{...account,verifiedAt:Date.now()},email)
+    await db.inferSignup(key)
+  }
   await db.set('credential',key,credential,email)
   for(const row of await db.list('session',email))await db.del('session',row.id)
   for(const row of await db.list('otp',email))await db.del('otp',row.id)
@@ -84,6 +92,7 @@ export async function authenticate(d,{user,session,ip},quota,mail){
   check(canSign,'Account services unavailable.',503)
   const {read}=await database()
   if(d.action==='register'){
+    const workspace=registrationWorkspace(d)
     const email=mail(d.email),key=hash(email)
     const {name,...contact}=memberDetails(d,true)
     validatePassword(d.password,d.confirmPassword)
@@ -99,7 +108,10 @@ export async function authenticate(d,{user,session,ip},quota,mail){
       await db.set('profile',key,{name,bio:'',url:'',share:false},email)
       await db.set('contact',key,contact,email)
       await db.set('credential',key,credential,email)
-      return issue(db,email,session,{createdAt:Date.now(),username},d.next)
+      const next=registrationDestination(workspace,returnPath(d.next))
+      const result=await issue(db,email,session,{createdAt:Date.now(),username},next)
+      await db.recordSignup(key,workspace)
+      return result
     })
   }
   if(d.action==='password'||d.action==='changePassword'){
@@ -124,7 +136,14 @@ export async function authenticate(d,{user,session,ip},quota,mail){
       check(email&&account&&current?.version===cred?.version,wrong,401)
       if(!identifier.includes('@'))check(account.username===identifier,wrong,401)
       if(!account.verifiedAt)check(!await requiresClaim(db,email),'Use Forgot password to claim your assigned account.',403)
-      if(!change)return issue(db,email,session,account,d.next)
+      if(!change){
+        let next=returnPath(d.next)
+        if(workspaceForPath(next)==='admin' && email!==cfg.admin){
+          const role=(await db.get('role',email))?.role || 'student'
+          if(['student','instructor'].includes(role))next='/dashboard'
+        }
+        return issue(db,email,session,account,next)
+      }
       const active=await db.get('session',hash(session))
       check(active?.owner===email&&active.expires>Date.now()&&(cred||account.verifiedAt),'Sign in again.',401)
       return rotate(db,email,fresh,false,'/dashboard')

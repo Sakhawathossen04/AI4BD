@@ -28,7 +28,8 @@ import {
 } from './catalog.mjs'
 import { assist } from './assistant.mjs'
 import {returnPath} from './return-path.mjs'
-import { authenticate, memberDetails, updateUsername } from './identity.mjs'
+import { authenticate, memberDetails, registrationWorkspace, updateUsername } from './identity.mjs'
+import { registrationDestination } from './workspaces.mjs'
 import { learningAction } from './learning-actions.mjs'
 import { admit, project, notice } from './learning.mjs'
 function mail(v) {
@@ -244,8 +245,10 @@ export async function perform(d, c) {
         const row=await db.get('session',hash(session))
         check(row?.owner===user && row.onboarding && row.expires>Date.now(),'Please sign in again.',401)
         check(!await db.get('account',hash(user)),'Already registered. Sign out and sign in again.',409)
-        destination=returnPath(row.next)
+        const workspace=registrationWorkspace(d)
+        destination=registrationDestination(workspace,returnPath(row.next))
         await db.set('account',hash(user),{verifiedAt:row.changed,lastLogin:Date.now()},user)
+        await db.recordSignup(hash(user),workspace)
         await db.set('session',row.id,{onboarding:false,expires:Date.now()+604800000,method:'signup'},user)
       }
       const profile = await db.get('profile',hash(user))
