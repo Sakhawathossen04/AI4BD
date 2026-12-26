@@ -1,4 +1,4 @@
-# AI4BD --· Accelerate and AI4BD Research Labb..
+# AI4BD --· Accelerate and AI4BD Research Lab,
 
 [Short course guide and pilot metrics](docs/COURSES_BN.md)
 
