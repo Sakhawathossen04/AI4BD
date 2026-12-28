@@ -79,7 +79,7 @@ function login(c) {
     admin:[l('Admin sign in','অ্যাডমিন লগইন'),l('Manage intakes, applications, teaching access and certificates.','ভর্তি, আবেদন, শিক্ষকের দায়িত্ব ও সনদ পরিচালনা করুন।')]
   })
   const workspace = target.split(/[?#]/, 1)[0].split('/')[1]
-  const demo = workspace==='teaching'?'instructor':modes[workspace]?workspace:'student'
+  const tourRole = workspace==='teaching'?'instructor':modes[workspace]?workspace:'student'
   const [title,desc]=signup ? [l('Create your account','অ্যাকাউন্ট খুলুন'),l('Use one account for courses, applications and certificates.','কোর্স, আবেদন ও সনদের জন্য একটি অ্যাকাউন্ট খুলুন।')] :
     modes[workspace]||[l('Sign in','লগইন করুন'),l('Continue to your dashboard, applications and courses.','আপনার ড্যাশবোর্ড, আবেদন ও কোর্সে ফিরুন।')]
   const other=signup?link(withReturn('/login',target),l('Already registered? Sign in','অ্যাকাউন্ট আছে? লগইন করুন')):
@@ -91,7 +91,7 @@ function login(c) {
       (!signup&&c.params.get('updated')==='1'?note(l('Password saved. Sign in again.','পাসওয়ার্ড সেভ হয়েছে। আবার লগইন করুন।')):'')+
       (canSign?body:notReady())+`<div class="auth-switch">${other}</div>`)}
       <div class="auth-options">${link('/portals',l('All portals','সব পোর্টাল'))}
-        ${link('/demo/'+demo,l('Try a sample workspace','নমুনা পোর্টাল দেখুন'))}</div>
+        ${link('/tour/'+tourRole,l('Try a sample workspace','নমুনা পোর্টাল দেখুন'))}</div>
     </div></div>`,'',signup?'auth-section registration':'auth-section'))
 }
 async function notifications(c) {

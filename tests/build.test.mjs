@@ -118,6 +118,11 @@ test('Server-rendered pages have metadata, unique IDs, functional links and form
     '/about',
     '/contact',
     '/sponsor',
+    '/events',
+    '/signup',
+    '/login',
+    '/portals',
+    '/tour/student',
     '/partners',
     '/privacy',
     '/programs',
@@ -133,6 +138,7 @@ test('Server-rendered pages have metadata, unique IDs, functional links and form
     assert.match(html, /<title>[^<]+\| AI4BD<\/title>/)
     assert.match(html, /<meta name="description" content="[^"]+"/)
     assert.match(html, /<meta name="viewport"/)
+    assert.doesNotMatch(html.normalize('NFC'), /demo|ডেমো/iu, path)
     assert.doesNotMatch(html, /\{\{[A-Z]+\}\}|data-legacy-impact/)
     const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1])
     assert.equal(ids.length, new Set(ids).size, path)

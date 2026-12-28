@@ -195,7 +195,7 @@ function contentEditor(cat, a = {}) {
               ),
           ) +
           fields(
-            field('demo', 'Project demo (HTTPS)', a.demo, 'url', false) +
+            field('projectLink', 'Live project (HTTPS)', a.demo, 'url', false) +
               field('preprint', 'Manuscript (HTTPS)', a.preprint, 'url', false),
           ),
       ) +

@@ -750,7 +750,9 @@ export async function perform(d, c) {
               cat.tracks.map((x) => x.id),
             )
           : ''
-        for (const link of ['repo', 'dataset', 'demo', 'preprint'])
+        // Keep the stored project URL and accept submissions from older forms.
+        item.demo = url(opt('projectLink' in d ? 'projectLink' : 'demo', 800))
+        for (const link of ['repo', 'dataset', 'preprint'])
           item[link] = url(opt(link, 800))
       }
       if (type === 'publications')

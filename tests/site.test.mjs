@@ -103,6 +103,7 @@ test('Public routes, static references, canonical links and bilingual navigation
     for (const path of routes) {
       const html = await get(prefix + path)
       assert.match(html, /<h1[> ]/)
+      assert.doesNotMatch(html.replace(/<[^>]*>/g, ' ').normalize('NFC'), /demo|ডেমো/iu, prefix + path)
       assert.doesNotMatch(
         html,
         /(?:href|src)="(?:\/bn\/)?undefined|<h[123]>undefined/,
@@ -137,7 +138,7 @@ test('Home and portals leave the four workspace choices to sign-in in both langu
     const home = await main('/')
     const portals = await main('/portals')
     for (const body of [home, portals]) {
-      assert.doesNotMatch(body, /class="workspaces"|Member portals|সদস্য পোর্টাল|href="(?:\/bn)?\/demo\//)
+      assert.doesNotMatch(body, /class="workspaces"|Member portals|সদস্য পোর্টাল|href="(?:\/bn)?\/(?:demo|tour)\//)
     }
     for (const path of ['/programs', '/research', '/learn/bangla-ai-simulator'])
       assert.ok(home.includes(`href="${prefix}${path}"`))
@@ -357,7 +358,7 @@ test('Concurrent bookings respect the last seat, cancellation and event edits', 
     ...entry,
     type: 'events',
     slug: 'meet',
-    title: 'Demo Day',
+    title: 'Project showcase',
     date: '2099-01-01',
     published: 'yes',
     capacity: 1,

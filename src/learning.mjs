@@ -22,7 +22,7 @@ export function starter(cohort, track) {
   const id = courseId(cohort.id, track.id)
   const stages = track.id==='research-internship' ? labStages :
     track.lab ? ['Proposal','Baseline','Experiment','Report'] :
-      ['Proposal','Prototype','Evaluation','Final demonstration']
+      ['Proposal','Prototype','Evaluation','Final presentation']
   const lessons = track.modules.split('|').map((title,i)=>({
     id:token(6), title, section:'Unit '+(i+1), required:true,
     body:track.id==='research-internship'?guides[i] :

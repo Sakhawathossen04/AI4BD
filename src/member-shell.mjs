@@ -2,7 +2,7 @@ import {entrances} from './learning.mjs'
 import {form,icon} from './ui.mjs'
 
 export async function memberShell(c,p){
-  if(c.onboarding||!c.private||!c.user||/^\/(demo|verify|search|forgot-password)(\/|$)/.test(c.path))return
+  if(c.onboarding||!c.private||!c.user||/^\/(tour|verify|search|forgot-password)(\/|$)/.test(c.path))return
   const {l,role}=c, flags=c.flags||await entrances(c.db,c.user,role)
   const unread=c.unread??await c.db.unreadCount(c.user)
   const active=c.path.startsWith('/admin/learning')?'/admin/learning':

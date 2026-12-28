@@ -31,20 +31,20 @@ export function advanceTour(d,req,res,live){
   const i = tourStep(req)
   const reset = d.move==='reset'
   if(!reset){
-    check(d.move===String(i) && i<6,'The demo has changed. Refresh this page.',409)
+    check(d.move===String(i) && i<6,'The guided tour has changed. Refresh this page.',409)
     if(i===3) check(d.answer==='dialect','A single average can hide a gap. Compare the groups separately.')
     if(i===4) check(d.feedback==='approved','Choose feedback that explains why the comparison matters.')
   }
   const next=reset?0:i+1
   res.setHeader('Set-Cookie','ai4bd_tour='+next+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+(reset?0:3600)+(live?'; Secure':''))
-  return {ok:true,path:'/demo/'+steps[next][0]+'#activity'}
+  return {ok:true,path:'/tour/'+steps[next][0]+'#activity'}
 }
 export function guidedTour(c){
-  const role=roles.find(([key])=>c.path==='/demo/'+key)
+  const role=roles.find(([key])=>c.path==='/tour/'+key)
   if(!role) return null
   const [key,title,url]=role, i=c.tourStep, [next,task,description,cta]=steps[i]
   const active=roles.find(r=>r[0]===next)
-  const tabs=roles.map(([k,t])=>`<a href="/demo/${k}" ${k===key?'aria-current="page"':''}>${t}</a>`).join('')
+  const tabs=roles.map(([k,t])=>`<a href="/tour/${k}" ${k===key?'aria-current="page"':''}>${t}</a>`).join('')
   const [heading,summary]={
     business:['Team training',`${i?1:0} of 5 seats allocated · ${i>=2?1:0} enrolled · ${i===6?1:0} certified`],
     student:['My learning',i<1?'Awaiting a seat invitation':i<2?'Your invitation is ready':i<3?'1 lesson remaining':i<4?'Quiz available':i<5?'Awaiting instructor review':i<6?'Passed · Certificate pending':'Certificate available'],
@@ -53,13 +53,13 @@ export function guidedTour(c){
   }[key]
   const input=i===3 ? select('answer','Your answer',[['','Choose an answer'],['overall','Report one overall average'],['dialect','Report accuracy separately for each dialect']]) :
     i===4 ? select('feedback','Your feedback',[['','Choose feedback'],['approved','Good work. Separate scores reveal gaps an average can hide.'],['retry','Only report the overall average.']]) : ''
-  const action=key!==next?button('/demo/'+next+'#activity','Continue as '+active[1]):
+  const action=key!==next?button('/tour/'+next+'#activity','Continue as '+active[1]):
     cta?form('tour',hidden('move',String(i))+input,cta):link('/portals','Explore all portals')
-  return page(title+' demo',section('',`<div class="tour">${kicker('Interactive demo  /  Fictional data')}<h1>${title} workspace</h1>
+  return page(title+' workspace tour',section('',`<div class="tour">${kicker('Guided tour  /  Fictional data')}<h1>${title} workspace</h1>
     <p>Try one course across all four roles. Progress stays in this browser for one hour. No account, email or real certificate is created.</p>
     <div class="role-tabs">${tabs}</div><div class="tour-body" id="activity">
-      <aside>${kicker('Bangla AI evaluation')}<h2>${heading}</h2><p>${summary}</p><progress max="6" value="${i}" aria-label="Demo progress"></progress>
-      <small>${i} of 6 steps complete</small>${form('tour',hidden('move','reset'),'Restart demo')}</aside>
+      <aside>${kicker('Bangla AI evaluation')}<h2>${heading}</h2><p>${summary}</p><progress max="6" value="${i}" aria-label="Tour progress"></progress>
+      <small>${i} of 6 steps complete</small>${form('tour',hidden('move','reset'),'Restart tour')}</aside>
       <article>${kicker((i===6?'Complete':'Next up')+'  /  '+active[1])}<h2>${esc(task)}</h2><p>${esc(description)}</p>${action}</article></div>
       <div class="buttons">${link(url,'Open '+title+' sign in')}${link('/portals','All portals')}</div></div>`))
 }

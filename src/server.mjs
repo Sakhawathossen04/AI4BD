@@ -24,6 +24,7 @@ import { frame, page, section, button, empty, esc } from './ui.mjs'
 import { advanceTour, tourStep } from './tour.mjs'
 const migrations = new Map(
   Object.entries({
+    ...Object.fromEntries(['student', 'instructor', 'business', 'admin'].map(role => ['/demo/' + role, '/tour/' + role])),
     '/instructor': '/teaching',
   '/business-customer': '/business',
   '/certificates': '/dashboard/certificates',
@@ -291,7 +292,7 @@ export default async function handler(req, res) {
       db,
       l,
       private:
-        path.startsWith('/demo/') ||
+        path.startsWith('/tour/') ||
         privatePaths.includes(path) ||
         path.startsWith('/apply/') ||
         path.startsWith('/workspace/') ||

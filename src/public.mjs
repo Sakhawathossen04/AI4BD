@@ -235,7 +235,7 @@ function programmes(c) {
           [
             'book-open',
             'Learning resources',
-            'Start with a short lesson or an interactive demonstration.',
+            'Start with a short lesson or an interactive exercise.',
             '/learn',
           ],
           [
@@ -246,7 +246,7 @@ function programmes(c) {
           ],
           [
             'calendar-days',
-            'Demo Day',
+            'Project showcase',
             'Prepare a portfolio and show what you built to a live audience.',
             '/events',
           ],
@@ -375,7 +375,7 @@ async function programme(c, t) {
             l('Commitment', 'সময়'),
             t.lab
               ? 'See each call for duration, hours, supervisor and any compensation.'
-              : 'Six months, with mentoring, project reviews and a final demonstration.',
+              : 'Six months, with mentoring, project reviews and a final presentation.',
           ],
         ]),
       ) +
@@ -427,7 +427,7 @@ function resources(a, c) {
   const links = [
     [a.repo, 'Source code'],
     [a.dataset, 'Dataset or data statement'],
-    [a.demo, 'Live demo'],
+    [a.demo, c.l('Open project', 'প্রকল্প দেখুন')],
     [a.preprint, 'Manuscript'],
   ].filter(([url]) => url)
   const part = ['studies', 'rd'].includes(a.type)
@@ -742,7 +742,7 @@ const info = {
       [
         'handshake',
         'Sponsors and investors',
-        'Support a cohort, compute resources or Demo Day.',
+        'Support a cohort, compute resources or the project showcase.',
         '/sponsor?role=investor',
       ],
       [
@@ -823,7 +823,7 @@ const info = {
       [
         'book-open',
         'Teaching materials',
-        'Explore short lessons and interactive demonstrations.',
+        'Explore short lessons and interactive exercises.',
         '/learn',
       ],
       [
@@ -859,7 +859,7 @@ const topics = {
     'Cohort funding',
     'GPU & API credits',
     'Workshop support',
-    'Demo Day',
+    'Project showcase',
     'Other',
   ],
   hire: ['Internship', 'Research role', 'Graduate employment', 'Other'],
@@ -1026,7 +1026,7 @@ export async function publicView(c) {
   const { path, l, params, cat } = c
   if (path === '/') return home(c)
   if (path === '/portals') return portalIndex(c)
-  if (path.startsWith('/demo/')) return guidedTour(c)
+  if (path.startsWith('/tour/')) return guidedTour(c)
   if (path === '/programs') return programmes(c)
   if (path === '/programs/compare') return compare(c)
   if (path === '/research') return research(c)

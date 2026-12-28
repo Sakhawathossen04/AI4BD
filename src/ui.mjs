@@ -134,7 +134,7 @@ export const navGroups = [
       ['/projects', 'Project gallery', 'প্রকল্প'],
       ['/mentorship', 'Mentorship', 'মেন্টরশিপ'],
       ['/mentors', 'Mentor directory', 'মেন্টর'],
-      ['/events', 'Events & Demo Day', 'ইভেন্ট'],
+      ['/events', 'Events & Project Showcase', 'ইভেন্ট'],
       ['/career-support', 'Career support', 'ক্যারিয়ার সহায়তা'],
       ['/opportunities', 'Student opportunities', 'সুযোগ'],
       ['/alumni', 'Alumni', 'অ্যালামনাই'],
